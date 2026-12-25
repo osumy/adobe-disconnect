@@ -6,6 +6,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
+from adobe_disconnect.bot.keyboards import recording_menu
 from adobe_disconnect.recording.settings import (
     get_effective_config,
     load_default_config,
@@ -14,7 +15,6 @@ from adobe_disconnect.recording.settings import (
 )
 from adobe_disconnect.storage.database import async_session
 from adobe_disconnect.storage.models import RecUserCourse
-from adobe_disconnect.telegram.keyboards import recording_menu
 
 router = Router()
 log = logging.getLogger(__name__)

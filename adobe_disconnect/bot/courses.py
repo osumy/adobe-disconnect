@@ -7,9 +7,9 @@ from aiogram.types import (
 )
 from sqlalchemy import select
 
+from adobe_disconnect.bot.keyboards import manage_course_actions_kb, manage_courses_list_kb
 from adobe_disconnect.storage.database import async_session
 from adobe_disconnect.storage.models import Course, RecUser, RecUserCourse
-from adobe_disconnect.telegram.keyboards import manage_course_actions_kb, manage_courses_list_kb
 
 router = Router()
 log = logging.getLogger(__name__)

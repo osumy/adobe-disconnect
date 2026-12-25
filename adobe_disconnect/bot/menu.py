@@ -5,7 +5,7 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
-from adobe_disconnect.telegram.keyboards import (
+from adobe_disconnect.bot.keyboards import (
     recording_menu,
 )
 

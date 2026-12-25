@@ -5,11 +5,11 @@ from aiogram.types import (
     Message,
 )
 
-from adobe_disconnect.recording.worker import request_resume, request_skip, request_stop
-from adobe_disconnect.telegram.keyboards import (
+from adobe_disconnect.bot.keyboards import (
     recording_control_kb,
     recording_menu,
 )
+from adobe_disconnect.recording.worker import request_resume, request_skip, request_stop
 
 router = Router()
 log = logging.getLogger(__name__)

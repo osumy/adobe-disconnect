@@ -11,14 +11,14 @@ from aiogram.types import (
 )
 from sqlalchemy import select, text
 
-from adobe_disconnect.lms.client import fetch_course_list, fetch_online_class_id
-from adobe_disconnect.storage.database import async_session
-from adobe_disconnect.storage.models import Course, RecUser, RecUserCourse
-from adobe_disconnect.telegram.keyboards import (
+from adobe_disconnect.bot.keyboards import (
     account_list_kb,
     course_list_kb,
     recording_menu,
 )
+from adobe_disconnect.lms.client import fetch_course_list, fetch_online_class_id
+from adobe_disconnect.storage.database import async_session
+from adobe_disconnect.storage.models import Course, RecUser, RecUserCourse
 
 router = Router()
 log = logging.getLogger(__name__)

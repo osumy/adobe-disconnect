@@ -13,13 +13,13 @@ from aiogram.types import (
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from adobe_disconnect.lms.client import fetch_full_name
-from adobe_disconnect.storage.database import async_session
-from adobe_disconnect.storage.models import RecUser
-from adobe_disconnect.telegram.keyboards import (
+from adobe_disconnect.bot.keyboards import (
     major_selection_kb,
     recording_menu,
 )
+from adobe_disconnect.lms.client import fetch_full_name
+from adobe_disconnect.storage.database import async_session
+from adobe_disconnect.storage.models import RecUser
 
 from .keyboards import MAJORS
 

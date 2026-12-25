@@ -6,9 +6,9 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from sqlalchemy import select, update
 
+from adobe_disconnect.bot.keyboards import recording_menu
 from adobe_disconnect.storage.database import async_session
 from adobe_disconnect.storage.models import RecordedEpisode
-from adobe_disconnect.telegram.keyboards import recording_menu
 
 router = Router()
 log = logging.getLogger(__name__)

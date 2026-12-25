@@ -1,16 +1,16 @@
 import pytest
 from aiogram.types import CallbackQuery, Chat, Message, User
 
-from adobe_disconnect.config import config
-from adobe_disconnect.telegram.app import authorized
+from adobe_disconnect.bot.app import allowed_users, authorized
 
 
 def test_missing_allowlist_fails_closed(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_ALLOWED_USER_IDS", raising=False)
     monkeypatch.delenv("ALLOWED_USER_IDS", raising=False)
     with pytest.raises(ValueError):
-        config.allowed_users()
+        allowed_users("telegram")
     monkeypatch.setenv("ALLOWED_USER_IDS", "42, 43")
-    assert config.allowed_users() == {42, 43}
+    assert allowed_users("telegram") == {42, 43}
 
 
 @pytest.mark.parametrize(
