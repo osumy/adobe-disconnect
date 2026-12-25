@@ -1,58 +1,36 @@
-import os
-import sys
-import re
-import requests
-import time
 import asyncio
-from datetime import datetime
+import os
+import re
+import sys
 from collections import defaultdict
+from datetime import datetime
 
-from persiantools.jdatetime import JalaliDate
-from adobe_disconnect.platforms.namasha import Namasha
+import requests
 from sqlalchemy import select, update
+
+from adobe_disconnect.config import config
+from adobe_disconnect.dates import parse_persian_date, persian_date_to_text
+from adobe_disconnect.platforms.namasha import Namasha
 
 # ---------- Database helpers (shared with bot) ----------
 from adobe_disconnect.storage.database import async_session
-from adobe_disconnect.storage.models import RecUserCourse, RecordedEpisode, Course, RecUser
-from adobe_disconnect.config import config
+from adobe_disconnect.storage.models import Course, RecordedEpisode, RecUser, RecUserCourse
 
-# ---------- Persian date helpers (unchanged) ----------
-def parse_persian_date(date_str):
-    date_str = date_str.strip().replace('\u06F0','0').replace('\u06F1','1').replace('\u06F2','2') \
-                                  .replace('\u06F3','3').replace('\u06F4','4').replace('\u06F5','5') \
-                                  .replace('\u06F6','6').replace('\u06F7','7').replace('\u06F8','8').replace('\u06F9','9')
-    if '-' in date_str:
-        parts = date_str.split('-')
-        if len(parts) == 3:
-            return JalaliDate(int(parts[0]), int(parts[1]), int(parts[2]))
-    if '/' in date_str:
-        parts = date_str.split('/')
-        if len(parts) == 3:
-            day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
-            if year < 100:
-                year += 1400
-            return JalaliDate(year, month, day)
-    raise ValueError(f"Cannot parse date: {date_str}")
 
-def persian_date_to_text(jdate):
-    months = {1:"فروردین", 2:"اردیبهشت", 3:"خرداد", 4:"تیر", 5:"مرداد", 6:"شهریور",
-              7:"مهر", 8:"آبان", 9:"آذر", 10:"دی", 11:"بهمن", 12:"اسفند"}
-    return f"{jdate.day} {months[jdate.month]} {jdate.year}"
-
-# ---------- Folder mode helpers (unchanged) ----------
 def extract_date_from_filename(filename):
     base = os.path.splitext(filename)[0]
-    m = re.match(r'^(\d{4}-\d{2}-\d{2})(?:-part(\d+))?$', base)
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})(?:-part(\d+))?$", base)
     if not m:
         raise ValueError(f"Cannot parse filename: {filename}")
     date_str = m.group(1)
     part = int(m.group(2)) if m.group(2) else 1
     return parse_persian_date(date_str), part
 
+
 def collect_folder_files(folder_path):
     files = []
     for f in sorted(os.listdir(folder_path)):
-        if f.endswith('.mp4'):
+        if f.endswith(".mp4"):
             full = os.path.join(folder_path, f)
             mtime = os.path.getmtime(full)
             try:
@@ -63,6 +41,7 @@ def collect_folder_files(folder_path):
             files.append((full, f, mtime, date, part))
     files.sort(key=lambda x: x[2])
     return files
+
 
 # ---------- Direct link helpers (unchanged) ----------
 def collect_links_entries():
@@ -81,17 +60,19 @@ def collect_links_entries():
         entries.append((date_line, url_line))
     return entries
 
+
 def download_file(url, save_path):
     try:
         resp = requests.get(url, stream=True, timeout=600)
         resp.raise_for_status()
-        with open(save_path, 'wb') as f:
+        with open(save_path, "wb") as f:
             for chunk in resp.iter_content(chunk_size=8192):
                 f.write(chunk)
         return True
     except Exception as e:
         print(f"Failed to download {url}: {e}")
         return False
+
 
 # ---------- Upload logic for folder & direct modes (unchanged) ----------
 def upload_episodes(episodes, start_number, course_title, tags, client):
@@ -108,7 +89,11 @@ def upload_episodes(episodes, start_number, course_title, tags, client):
         total = len(group)
         main_num = start_number + day_counter
         for idx, (path, part) in enumerate(group, 1):
-            title = f"{course_title} - قسمت {main_num}-{idx}" if total > 1 else f"{course_title} - قسمت {main_num}"
+            title = (
+                f"{course_title} - قسمت {main_num}-{idx}"
+                if total > 1
+                else f"{course_title} - قسمت {main_num}"
+            )
             desc = persian_date_to_text(date_key)
             pl_ids = []
             if playlist_id is None:
@@ -125,13 +110,18 @@ def upload_episodes(episodes, start_number, course_title, tags, client):
             print(f"Uploading {os.path.basename(path)} as '{title}'...")
             try:
                 video_id, video_url = client.upload_video(
-                    file_path=path, title=title, description=desc,
-                    tags=tags, category_id=9, playlist_ids=pl_ids
+                    file_path=path,
+                    title=title,
+                    description=desc,
+                    tags=tags,
+                    category_id=9,
+                    playlist_ids=pl_ids,
                 )
                 print(f"  Success: id={video_id}, url={video_url}")
             except Exception as e:
                 print(f"  Upload failed: {e}")
         day_counter += 1
+
 
 # ---------- Database‑driven mode ----------
 async def process_database_course(client):
@@ -163,7 +153,7 @@ async def process_database_course(client):
             select(RecordedEpisode)
             .where(
                 RecordedEpisode.course_code == rec_user_course.course_code,
-                RecordedEpisode.rec_user_id == rec_user_course.rec_user_id
+                RecordedEpisode.rec_user_id == rec_user_course.rec_user_id,
             )
             .order_by(RecordedEpisode.episode_number.asc())
         )
@@ -179,20 +169,22 @@ async def process_database_course(client):
     # 3. Playlist
     pl_choice = input("Playlist: (e)xisting ID, (c)reate new, (s)kip: ").strip().lower()
     playlist_id = None
-    if pl_choice == 'e':
+    if pl_choice == "e":
         pid_str = input("Enter playlist ID: ").strip()
         try:
             playlist_id = int(pid_str)
         except ValueError:
             print("Invalid ID – skipping playlist.")
-    elif pl_choice == 'c':
+    elif pl_choice == "c":
         pl_name = rec_user_course.title_prefix or course_name
         try:
             new_id = client.create_playlist(pl_name)
             playlist_id = int(new_id)
             print(f"Created playlist '{pl_name}' (ID {playlist_id})")
             async with async_session() as sess:
-                rcu = await sess.get(RecUserCourse, (rec_user_course.rec_user_id, rec_user_course.course_code))
+                rcu = await sess.get(
+                    RecUserCourse, (rec_user_course.rec_user_id, rec_user_course.course_code)
+                )
                 if rcu:
                     rcu.playlist_id = playlist_id
                     await sess.commit()
@@ -215,7 +207,11 @@ async def process_database_course(client):
             ep_id = int(ep_line)
             async with async_session() as sess:
                 ep_obj = await sess.get(RecordedEpisode, ep_id)
-            if not ep_obj or ep_obj.course_code != rec_user_course.course_code or ep_obj.rec_user_id != rec_user_course.rec_user_id:
+            if (
+                not ep_obj
+                or ep_obj.course_code != rec_user_course.course_code
+                or ep_obj.rec_user_id != rec_user_course.rec_user_id
+            ):
                 print(f"  Episode ID {ep_id} not found in this assignment – skipping.")
                 continue
             download_list.append((ep_obj, url_line))
@@ -246,8 +242,12 @@ async def process_database_course(client):
         print(f"Uploading '{title}' ...")
         try:
             video_id, video_url = client.upload_video(
-                file_path=path, title=title, description=desc,
-                tags=tags, category_id=9, playlist_ids=pl_ids
+                file_path=path,
+                title=title,
+                description=desc,
+                tags=tags,
+                category_id=9,
+                playlist_ids=pl_ids,
             )
             print(f"  Success: id={video_id}, url={video_url}")
             async with async_session() as sess:
@@ -270,15 +270,20 @@ async def process_database_course(client):
 
     # Cleanup
     keep = input("Delete downloaded temp files? (y/n, default y): ").strip().lower()
-    if keep != 'n':
+    if keep != "n":
         for p in temp_files:
-            try: os.remove(p)
-            except OSError: pass
-        try: os.rmdir(temp_dir)
-        except OSError: pass
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        try:
+            os.rmdir(temp_dir)
+        except OSError:
+            pass
         print("Temporary files deleted.")
     else:
         print(f"Files kept in {temp_dir}")
+
 
 # ========== Main (updated with Mode 3) ==========
 def main():
@@ -300,11 +305,11 @@ def main():
     print("2 - Direct download links (manual date entry)")
     print("3 - Database course (use existing scanner data)")
     mode = input("Enter 1, 2 or 3: ").strip()
-    if mode not in ('1', '2', '3'):
+    if mode not in ("1", "2", "3"):
         print("Invalid choice.")
         sys.exit(1)
 
-    if mode == '3':
+    if mode == "3":
         asyncio.run(process_database_course(client))
         return
 
@@ -312,14 +317,14 @@ def main():
     course_title = input("Enter course title: ").strip()
     tags_input = input("Enter tags (comma separated, min 3): ").strip()
     tags = tags_input
-    if len(tags.split(',')) < 3:
+    if len(tags.split(",")) < 3:
         print("Error: at least 3 tags required.")
         sys.exit(1)
     start_num = input("Enter starting episode number (default 1): ").strip()
     start_num = int(start_num) if start_num else 1
 
     episodes = []
-    if mode == '1':
+    if mode == "1":
         folder = input("Enter folder path: ").strip()
         if not os.path.isdir(folder):
             print(f"Folder '{folder}' does not exist.")
@@ -349,7 +354,7 @@ def main():
                 episodes.append((path, date, 1))
                 temp_files.append(path)
             else:
-                print(f"Download failed, skipping.")
+                print("Download failed, skipping.")
         if not episodes:
             print("No files to upload.")
             sys.exit(0)
@@ -364,17 +369,22 @@ def main():
     print("\nStarting uploads...")
     upload_episodes(episodes, start_num, course_title, tags, client)
 
-    if mode == '2':
+    if mode == "2":
         keep = input("Delete downloaded temp files? (y/n, default y): ").strip().lower()
-        if keep != 'n':
+        if keep != "n":
             for p in temp_files:
-                try: os.remove(p)
-                except OSError: pass
-            try: os.rmdir(download_dir)
-            except OSError: pass
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+            try:
+                os.rmdir(download_dir)
+            except OSError:
+                pass
             print("Temporary files deleted.")
 
     print("All done.")
+
 
 if __name__ == "__main__":
     main()
