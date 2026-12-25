@@ -1,12 +1,16 @@
-from aiogram.types import (InlineKeyboardButton, InlineKeyboardMarkup,
-                           KeyboardButton, ReplyKeyboardMarkup)
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
 
 # ----- Reply Keyboard (Recording Menu) -----
 recording_menu = ReplyKeyboardMarkup(
     keyboard=[
         [KeyboardButton(text="📋 لیست اکانت‌ها"), KeyboardButton(text="➕ افزودن اکانت")],
         [KeyboardButton(text="📚 انتخاب درس"), KeyboardButton(text="⚙️ مدیریت درس‌ها")],
-        [KeyboardButton(text="🎛 مدیریت ضبط")], 
+        [KeyboardButton(text="🎛 مدیریت ضبط")],
     ],
     resize_keyboard=True,
 )
@@ -21,15 +25,17 @@ recording_control_kb = ReplyKeyboardMarkup(
     resize_keyboard=True,
 )
 
-# ----- Inline keyboards -----
-def major_selection_kb():
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="علوم کامپیوتر", callback_data="major:0")],
-        [InlineKeyboardButton(text="ریاضی", callback_data="major:1")],
-        [InlineKeyboardButton(text="آمار", callback_data="major:2")],
-        [InlineKeyboardButton(text="بیم سنجی", callback_data="major:3")],
+MAJORS = {0: "علوم کامپیوتر", 1: "ریاضی", 2: "آمار", 3: "بیم‌سنجی"}
 
-    ])
+
+def major_selection_kb():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=name, callback_data=f"major:{key}")]
+            for key, name in MAJORS.items()
+        ]
+    )
+
 
 def account_list_kb(users):
     """users: list of RecUser objects"""
@@ -38,6 +44,7 @@ def account_list_kb(users):
         callback = f"select_account:{u.id}"
         buttons.append([InlineKeyboardButton(text=u.full_name, callback_data=callback)])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
 
 def course_list_kb(courses):
     """courses: list of dicts with keys 'code' and 'name'"""
@@ -48,12 +55,28 @@ def course_list_kb(courses):
         buttons.append([InlineKeyboardButton(text=label, callback_data=callback)])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
+
 def manage_course_actions_kb(rec_user_id: int, course_code: str):
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📑 قسمت‌ها", callback_data=f"list_parts:{rec_user_id}:{course_code}")],
-        [InlineKeyboardButton(text="⚙️ Config", callback_data=f"config_course:{rec_user_id}:{course_code}")],
-        [InlineKeyboardButton(text="🗑 حذف", callback_data=f"delete_course:{rec_user_id}:{course_code}")],
-    ])
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="📑 قسمت‌ها", callback_data=f"list_parts:{rec_user_id}:{course_code}"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="⚙️ Config", callback_data=f"config_course:{rec_user_id}:{course_code}"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🗑 حذف", callback_data=f"delete_course:{rec_user_id}:{course_code}"
+                )
+            ],
+        ]
+    )
+
 
 def manage_courses_list_kb(assignments):
     """
