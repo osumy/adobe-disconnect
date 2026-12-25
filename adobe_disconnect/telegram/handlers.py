@@ -3,7 +3,7 @@ import logging
 import os
 import threading
 import time
-from config import config
+from adobe_disconnect.config import config
 from sqlalchemy import update
 from aiogram import Router, F, Bot
 from aiogram.filters import Command
@@ -11,13 +11,13 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, CallbackQuery, ReplyKeyboardRemove
 from sqlalchemy import select
-from database import async_session
-from models import RecUser, Course, RecUserCourse, RecordedEpisode
-from keyboards import (recording_menu, major_selection_kb, 
+from adobe_disconnect.storage.database import async_session
+from adobe_disconnect.storage.models import RecUser, Course, RecUserCourse, RecordedEpisode
+from adobe_disconnect.telegram.keyboards import (recording_menu, major_selection_kb, 
                        account_list_kb, course_list_kb, recording_control_kb,
                        manage_course_actions_kb, manage_courses_list_kb)
-from scraper import fetch_full_name, fetch_course_list, fetch_online_class_id
-from recorder import DEFAULT_CONFIG_PATH, load_default_config, request_stop, request_skip, request_resume
+from adobe_disconnect.lms.client import fetch_full_name, fetch_course_list, fetch_online_class_id
+from adobe_disconnect.recording.worker import DEFAULT_CONFIG_PATH, load_default_config, request_stop, request_skip, request_resume
 
 
 router = Router()
@@ -147,14 +147,14 @@ async def select_account_callback(callback: CallbackQuery):
         await callback.answer("⏳ در حال اتصال به سامانه LMS...")
     except Exception as e:
         log.warning(f"Could not answer callback: {e}")
-    
+
     rec_user_id = int(callback.data.split(":")[1])
     async with async_session() as session:
         rec_user = await session.get(RecUser, rec_user_id)
     if not rec_user:
         await callback.message.answer("حساب کاربری یافت نشد.")
         return
-    
+
     try:
         courses = fetch_course_list(rec_user.username)
     except Exception as e:
@@ -164,7 +164,7 @@ async def select_account_callback(callback: CallbackQuery):
     if not courses:
         await callback.message.answer("📚 هیچ درسی برای این حساب یافت نشد.")
         return
-    
+
     keyboard = course_list_kb(courses)
     await callback.message.answer(
         f"📚 درس‌های {rec_user.full_name}:\nروی درس مورد نظر کلیک کنید.",

@@ -4,10 +4,10 @@ import sys
 from datetime import datetime
 
 from sqlalchemy import select, update
-from database import async_session, engine
-from models import RecUserCourse, RecordedEpisode, Course, RecUser
-from config import config
-from namasha import Namasha
+from adobe_disconnect.storage.database import async_session, engine
+from adobe_disconnect.storage.models import RecUserCourse, RecordedEpisode, Course, RecUser
+from adobe_disconnect.config import config
+from adobe_disconnect.platforms.namasha import Namasha
 
 # ----------------------------------------------------------------------
 # Helper functions (adapted from recorder.py)

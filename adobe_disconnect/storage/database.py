@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
-from models import Base
+from adobe_disconnect.storage.models import Base
 
 DATABASE_URL = "sqlite+aiosqlite:///adobe.db"
 

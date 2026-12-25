@@ -5,9 +5,9 @@ from datetime import datetime, date
 from itertools import groupby
 import re
 
-from database import async_session
-from models import RecUser, Course, RecUserCourse, RecordedEpisode
-from scraper import fetch_recording_list
+from adobe_disconnect.storage.database import async_session
+from adobe_disconnect.storage.models import RecUser, Course, RecUserCourse, RecordedEpisode
+from adobe_disconnect.lms.client import fetch_recording_list
 
 log = logging.getLogger("scanner")
 

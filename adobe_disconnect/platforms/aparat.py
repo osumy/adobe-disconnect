@@ -44,7 +44,7 @@ class VideoNotFoundError(Exception):
 
 class ResolutionError(Exception):
     """Exception raised when the specified video resolution is unavailable."""
-    
+
     def __init__(self, message="The requested video resolution is unavailable."):
         self.message = message
         super().__init__(self.message)
@@ -172,7 +172,7 @@ class Comment(object):
         self.need_approve = data.get('need_approve')
         self.spam = data.get('spam')
         self.is_pinned = data.get('is_pinned')
-    
+
     def like(self, timeout: int = 10) -> bool:
         """
         Like the comment.
@@ -207,7 +207,7 @@ class Comment(object):
 
         :param timeout: Timeout for the HTTP request (default is 10 seconds).
         :return: True if the comment is successfully deleted, False otherwise.
-        
+
         Raises:
             LoginRequiredError: If the user is not logged in.
             ValueError: If the comment does not have a delete URL.
@@ -218,7 +218,7 @@ class Comment(object):
 
         if not self.data['delete_url']:
             raise ValueError("This comment does not have a delete URL.")
-        
+
         response = self.session.get(self.data['delete_url'], timeout=timeout)
         data = response.json()
         if response.status_code == 200 and data['data'] and data['data']['attributes']['type'] == 'success':
@@ -232,14 +232,14 @@ class Comment(object):
 
         :param timeout: Timeout for the HTTP request (default is 10 seconds).
         :return: True if the comment is successfully reported, False otherwise.
-        
+
         Raises:
             ValueError: If the comment does not have a report URL.
         """
 
         if not self.data['report_url']:
             raise ValueError("This comment does not have a report URL.")
-        
+
         response = self.session.get(self.data['report_url'], timeout=timeout)
         data = response.json()
         if response.status_code == 200 and data['data'] and data['data']['type'] == 'success':
@@ -258,7 +258,7 @@ class Comment(object):
 
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         json_data = {
             'comment_id': self.id,
             'body': body
@@ -292,7 +292,7 @@ class Comment(object):
 
 class MyVideo(object):
     """ Aparat MyVideo Model
-        
+
     Attributes:
         id (str): The unique identifier of the user.
         uid (str): The unique identifier of the video.
@@ -324,7 +324,7 @@ class MyVideo(object):
         self.data = data
         self.session = session
         self.is_logged_in = is_logged_in
-        
+
         self.id = data['attributes'].get('id')
         self.uid = data['attributes'].get('uid')
         self.hash_user_id = data['attributes'].get('hash_user_id')
@@ -349,7 +349,7 @@ class MyVideo(object):
         self.show_kids_friendly = data['attributes'].get('show_kids_friendly')
         self.banned = data['attributes'].get('banned')
         self.has_event = data['attributes'].get('has_event')
-        
+
     def delete(self, timeout: int = 10) -> bool:
         """
         Deletes the video.
@@ -370,7 +370,7 @@ class MyVideo(object):
 
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         url = self.data['attributes'].get('share_delete_url') if self.data['attributes'].get('share_delete_url') else self.data['attributes'].get('delete_url')
 
         if not url:
@@ -383,7 +383,7 @@ class MyVideo(object):
 
 class Video(object):
     """ Aparat Video Model
-        
+
     Attributes:
         id (int): The ID of the video.
         title (str): The title of the video.
@@ -430,7 +430,7 @@ class Video(object):
         self.data = data
         self.is_logged_in = is_logged_in
         self.session = session
-        
+
         self.id = data['data']['attributes'].get('id')
         self.title = data['data']['attributes'].get('title')
         self.description = data['data']['attributes'].get('description')
@@ -470,7 +470,7 @@ class Video(object):
         self.owner_username = data['data']['attributes'].get('owner_username')
         self.max_width = data['data']['attributes'].get('max_width')
         self.max_height = data['data']['attributes'].get('max_height')
-    
+
     def send_comment(self, comment: str, timeout: int = 10) -> Comment:
         """Send a comment for this video.
 
@@ -480,7 +480,7 @@ class Video(object):
 
         Returns:
             Comment: A Comment object representing the sent comment.
-        
+
         Raises:
             LoginRequiredError: If the user is not logged in.
             ValueError: If the video does not have a comment link or if comments are disabled for the video.
@@ -488,7 +488,7 @@ class Video(object):
 
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         if not self.data['data']['attributes'].get('commentSendLink'):
             raise ValueError("This video does not have a comment link.")
 
@@ -497,7 +497,7 @@ class Video(object):
 
         data = {'commentbody': comment}
         response = self.session.post(self.data['data']['attributes']['commentSendLink'], data=data)
-        
+
         data = response.json()
         if 'data' in data and data['data']['attributes']['type'] == 'success' and data['data']['id']:
             response = self.session.get(f'{base_url}/api/fa/v1/video/comment/list/videohash/{self.uid}?perpage=100', timeout=timeout)
@@ -579,10 +579,10 @@ class Video(object):
                 if link['profile'] == resolution:
                     url = link['urls'][0]
                     break
-        
+
         if not url:
             raise ResolutionError()
-        
+
         path = path if path else url.split('/')[-1].split('?')[0]
 
         if path.endswith(os.sep) or os.path.isdir(path):
@@ -606,7 +606,7 @@ class Video(object):
                             pbar.update(len(chunk))
                 if show_progress_bar:
                     pbar.close()
-        
+
         return file_path
 
     def report(self, reason: ReportReason, main_time: str = '', main_time1: str = '', main_time2: str = '', body: str = None, timeout: int = 10) -> Union[str, bool]:
@@ -629,7 +629,7 @@ class Video(object):
         """
         if not self.is_logged_in:
             raise LoginRequiredError("User must be logged in to report a video.")
-        
+
         if not self.data['data']['attributes']['is_reportable']:
             raise ValueError("This video cannot be reported.")
 
@@ -704,7 +704,7 @@ class Video(object):
         """
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         if not self.data['data']['attributes'].get('addToChannelLink'):
             raise ValueError('addToChannelLink does not exist.')
 
@@ -750,7 +750,7 @@ class Video(object):
 
 class Playlist(object):
     """Aparat Playlist Model
-    
+
     Attributes:
         id (int): The ID of the playlist.
         title (str): The title of the playlist.
@@ -775,7 +775,7 @@ class Playlist(object):
     def __init__(self, data: Dict[str, Union[str, int]], is_logged_in, session, timeout: int = 10):
         self.is_logged_in = is_logged_in
         self.session = session
-        
+
         self.id = data['data']['attributes'].get('id')
         self.title = data['data']['attributes'].get('title')
         self.description = data['data']['attributes'].get('description')
@@ -793,7 +793,7 @@ class Playlist(object):
         self.playlist_follow_link = data['data']['attributes'].get('playlist_follow_link')
         self.playlist_follow_status = data['data']['attributes'].get('playlist_follow_status')
         self.list_videos_playlist = data['data']['attributes'].get('list_videos_playlist')
-        
+
         # self.videos: list[Video] = [Video({'data': video, 'included': []}, self.is_logged_in, self.session) for video in data['included'] if video['type'] == 'Video']
 
         videos_data = []
@@ -806,18 +806,18 @@ class Playlist(object):
                     videos_data.append(Video(data, self.is_logged_in, self.session))
                 else:
                     self.videos = {'data': video, 'included': []}
-        
+
         self.videos: list[Video] = videos_data
 
     def follow_playlist(self, timeout: int = 10) -> bool:
         """Follow the playlist.
-        
+
         Args:
             timeout (int, optional): The timeout for the HTTP request (default is 10 seconds).
-        
+
         Returns:
             bool: True if the playlist was successfully followed, False otherwise.
-        
+
         Raises:
             LoginRequiredError: If the user is not logged in.
         """
@@ -837,13 +837,13 @@ class Playlist(object):
 
     def unfollow_playlist(self, timeout: int = 10) -> bool:
         """Unfollow the playlist.
-        
+
         Args:
             timeout (int, optional): The timeout for the HTTP request (default is 10 seconds).
-        
+
         Returns:
             bool: True if the playlist was successfully unfollowed, False otherwise.
-        
+
         Raises:
             LoginRequiredError: If the user is not logged in.
         """
@@ -863,7 +863,7 @@ class Playlist(object):
 
 class User(object):
     """ Aparat User Model
-        
+
     Attributes:
         id (str): The unique identifier of the user.
         hash_user_id (str): The hashed identifier of the user.
@@ -894,7 +894,7 @@ class User(object):
         self.data = data
         self.session = session
         self.is_logged_in = is_logged_in
-        
+
         self.id = data['data']['attributes'].get('id')
         self.hash_user_id = data['data']['attributes'].get('hash_user_id')
         self.afcn = data['data']['attributes'].get('afcn')
@@ -918,7 +918,7 @@ class User(object):
         self.show_kids_friendly = data['data']['attributes'].get('show_kids_friendly')
         self.banned = data['data']['attributes'].get('banned')
         self.has_event = data['data']['attributes'].get('has_event')
-    
+
     def follow(self, toggle_push_notifications: bool = False, timeout: int = 10) -> bool:
         """
         Follow a user.
@@ -961,7 +961,7 @@ class User(object):
 
 class Aparat:
     """Aparat API Client
-    
+
     Attributes:
         proxy (dict): The proxy dictionary, if used.
         session (requests.Session): The requests session object.
@@ -970,7 +970,7 @@ class Aparat:
 
     def __init__(self, proxy: Union[None, dict] = None):
         """Initialize Aparat API client.
-        
+
         Args:
             proxy (dict, optional): The proxy configuration dictionary. Defaults to None.
                 Example: {'http': 'http://proxy.example.com:8080', 'https': 'https://proxy.example.com:8080'}
@@ -1038,10 +1038,10 @@ class Aparat:
                     'guid': guid,
                 }
                 response = self.session.get(url, params=params, timeout=timeout).json()
-                
+
                 url = base_url + response['data']['attributes']['data'][list(response['data']['attributes']['data'].keys())[0]]['revoke_link']
                 response = self.session.get(url, timeout=timeout)
-                
+
                 url = base_url + response.json()['data']['attributes']['uri']
                 params = {
                     'callbackType': 'postmessage',
@@ -1088,7 +1088,7 @@ class Aparat:
 
     def signup_step1(self, account: str, timeout: int = 10) -> bool:
         """Perform the first step of the signup process.
-        
+
         Args:
             account (str): The account identifier (email or phone number).
             timeout (int, optional): The timeout for the HTTP request (default is 10 seconds).
@@ -1205,10 +1205,10 @@ class Aparat:
         Raises:
             LoginRequiredError: If the user is not logged in.
         """
-        
+
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         response = self.session.get(f'{base_url}/api/fa/v1/user/video/videos', timeout=timeout)
         data = response.json()
         if response.status_code == 200 and 'included' in data:
@@ -1232,10 +1232,10 @@ class Aparat:
         """
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         if not id and not uid:
             raise ValueError("At least one of 'id' or 'uid' must be provided.")
-        
+
         response = self.session.get(f'{base_url}/api/fa/v1/user/video/videos', timeout=timeout)
         data = response.json()
         if response.status_code == 200 and data.get('included'):
@@ -1302,14 +1302,14 @@ class Aparat:
 
     def get_video(self, uid: str, timeout: int = 10) -> Video:
         """Get video details from Aparat.
-        
+
         Args:
             uid (str): The video UID.
             timeout (int, optional): The timeout for the HTTP request (default is 10 seconds).
-        
+
         Returns:
             Video: An instance of the Video class representing the video.
-        
+
         Raises:
             VideoNotFoundError: If the requested video is not found.
         """
@@ -1323,17 +1323,17 @@ class Aparat:
 
     def get_playlist(self, playlist_id: int, timeout: int = 10) -> Playlist:
         """Get playlist details from Aparat.
-        
+
         Args:
             playlist_id (int): The ID of the playlist to retrieve.
             timeout (int, optional): The timeout for the request in seconds. Defaults to 10.
-        
+
         Returns:
             Playlist: An instance of the Playlist class containing the details of the requested playlist.
-        
+
         Raises:
             ValueError: If the playlist with the given ID is not found.
-        
+
         Example:
             >>> client = Aparat()
             >>> playlist = client.get_playlist(12345)
@@ -1345,7 +1345,7 @@ class Aparat:
             return Playlist(data, self.is_logged_in, self.session)
         else:
             raise ValueError('There is no playlist with this ID.')
-        
+
     def get_my_playlists(self, timeout: int = 10) -> list:
         """
         Retrieve all playlists of the logged-in user.
@@ -1353,12 +1353,12 @@ class Aparat:
         """
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
 
         url = f'{base_url}/api/fa/v1/user/playlist/list_category'
         response = self.session.get(url, timeout=timeout)
         data = response.json()
-        
+
         playlists = []
         for item in data.get('data', []):
             attrs = item.get('attributes', {})
@@ -1378,7 +1378,7 @@ class Aparat:
 
     #             csrf_name = response.text.split("name='csrf_name' value='")[1].split("'")[0]
     #             csrf_value = response.text.split("name='csrf_value' value='")[1].split("'")[0]
-                
+
     #             # Return the csrf tokens if successful
     #             return csrf_name, csrf_value
     #         except:
@@ -1396,7 +1396,7 @@ class Aparat:
             new_uuid = str(uuid.uuid4())
             check_url = f'{upload_base_url}/chunks/{new_uuid}'
             response = self.session.head(check_url, timeout=timeout)
-            
+
             if response.status_code == 404:
                 return new_uuid
 
@@ -1533,7 +1533,7 @@ class Aparat:
         """Save the session object to a file named after the username."""
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         filename = f'{self.username}_session.pkl'  # Use .pkl extension for clarity
         with open(filename, 'wb') as file:
             pickle.dump(self.session, file)
@@ -1550,7 +1550,7 @@ class Aparat:
         try:
             with open(filename, 'rb') as file:
                 loaded_session = pickle.load(file)
-            
+
             # Test if the session is still alive
             response = loaded_session.get(f'{base_url}/api/fa/v1/user/user/information', timeout=timeout)
             if response.status_code == 200:
@@ -1560,14 +1560,14 @@ class Aparat:
                 return True
         except Exception as e:
             print(f"Session load failed: {e}")
-        
+
         # If we get here, session was invalid or file corrupt; delete the file
         try:
             os.remove(filename)
         except OSError:
             pass
         return False
-        
+
     def get_AuthV1(self) -> str:
         """
         Get the AuthV1 cookie.
@@ -1580,7 +1580,7 @@ class Aparat:
         """
         if not self.is_logged_in:
             raise LoginRequiredError()
-        
+
         return self.session.cookies.get('AuthV1')
 
     def load_AuthV1(self, AuthV1: str, timeout: int = 10) -> bool:

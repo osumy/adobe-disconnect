@@ -6,8 +6,8 @@ from collections import defaultdict
 import jdatetime
 from sqlalchemy import select
 
-from database import async_session
-from models import RecUserCourse, RecordedEpisode, RecUser, Course
+from adobe_disconnect.storage.database import async_session
+from adobe_disconnect.storage.models import RecUserCourse, RecordedEpisode, RecUser, Course
 
 
 async def main():

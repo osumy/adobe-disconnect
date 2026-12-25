@@ -5,12 +5,12 @@ import logging
 import threading
 from datetime import datetime
 from sqlalchemy import select, update
-from recording import record_episode
+from adobe_disconnect.recording.capture import record_episode
 
-from database import async_session
-from models import RecUserCourse, RecordedEpisode, RecUser, Course
-from config import config
-from namasha import Namasha
+from adobe_disconnect.storage.database import async_session
+from adobe_disconnect.storage.models import RecUserCourse, RecordedEpisode, RecUser, Course
+from adobe_disconnect.config import config
+from adobe_disconnect.platforms.namasha import Namasha
 
 log = logging.getLogger("recorder")
 
@@ -220,7 +220,7 @@ async def __handle_stopped_episode():
                         pass
             threading.Thread(target=cleanup, daemon=True).start()
         await session.commit()
-        
+
 def __is_paused():   return os.path.exists(PAUSE_FLAG)
 def __is_skip():     return os.path.exists(SKIP_FLAG)
 
@@ -244,7 +244,7 @@ async def record_and_upload(episode, session):
     rec_user_course = await session.get(RecUserCourse, (episode.rec_user_id, episode.course_code))
     if not rec_user_course or not course:
         raise Exception("Missing course or assignment data")
-    
+
     # Get effective recording settings
     cfg = get_effective_config(rec_user_course)
     output_file = os.path.join(config.FILES_PATH, f"{episode.id}.mp4")

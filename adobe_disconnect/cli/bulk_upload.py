@@ -8,13 +8,13 @@ from datetime import datetime
 from collections import defaultdict
 
 from persiantools.jdatetime import JalaliDate
-from namasha import Namasha
+from adobe_disconnect.platforms.namasha import Namasha
 from sqlalchemy import select, update
 
 # ---------- Database helpers (shared with bot) ----------
-from database import async_session
-from models import RecUserCourse, RecordedEpisode, Course, RecUser
-from config import config
+from adobe_disconnect.storage.database import async_session
+from adobe_disconnect.storage.models import RecUserCourse, RecordedEpisode, Course, RecUser
+from adobe_disconnect.config import config
 
 # ---------- Persian date helpers (unchanged) ----------
 def parse_persian_date(date_str):

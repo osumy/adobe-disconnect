@@ -8,7 +8,7 @@ Provides functionality for:
 - Playlist creation and management
 
 Usage:
-    from namasha import Namasha
+    from adobe_disconnect.platforms.namasha import Namasha
 
     client = Namasha("username", "password")
     playlist_id = client.create_playlist("Data Science Episodes")

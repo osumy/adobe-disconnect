@@ -11,5 +11,5 @@ class Config:
     APARAT_PASSWORD = os.getenv("APARAT_PASSWORD")
     NAMASHA_USERNAME = os.getenv("NAMASHA_USERNAME")
     NAMASHA_PASSWORD = os.getenv("NAMASHA_PASSWORD")
-    
+
 config = Config()

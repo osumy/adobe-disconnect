@@ -6,7 +6,7 @@ from urllib.parse import urljoin, urlparse, parse_qs
 
 import requests
 from bs4 import BeautifulSoup
-from utils import extract_persian_date, parse_persian_datetime
+from adobe_disconnect.dates import extract_persian_date, parse_persian_datetime
 
 log = logging.getLogger("scraper")
 
