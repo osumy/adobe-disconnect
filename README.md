@@ -78,6 +78,7 @@ See [`.env.example`](.env.example) for the complete template.
 | `BALE_ALLOWED_USER_IDS` | Comma-separated Bale operator IDs | Required for Bale |
 | `TELEGRAM_API_BASE_URL` | Optional [Telegram API](https://core.telegram.org/bots/api) host | `https://api.telegram.org` |
 | `BALE_API_BASE_URL` | Optional [Bale API](https://github.com/balemessenger/bale-bot-samples/blob/master/new_api_example/conversationbot.py) host | `https://tapi.bale.ai` |
+| `LMS_ENCRYPTION_KEY` | Optional [Fernet key](https://cryptography.io/en/latest/fernet/) supplied by your secret manager | Local key file |
 | `FILES_PATH` | Directory for completed videos | `recordings/` |
 | `NAMASHA_USERNAME` | Namasha account name | Empty |
 | `NAMASHA_PASSWORD` | Namasha account password | Empty |
@@ -87,7 +88,7 @@ See [`.env.example`](.env.example) for the complete template.
 **Dual mode** requires two distinct bot IDs. Each platform has its own operator list and conversation state. Both bots share the same LMS accounts, database, and recording controls. Run one application instance per database.
 
 > [!WARNING]
-> LMS passwords pass through the selected messaging service and are stored in plaintext in `adobe.db`. Restrict access to the database, `.env`, `.sessions/`, videos, and backups. Only use trusted API hosts because they receive your bot token.
+> The messaging service receives your LMS password during enrollment. The bot requests deletion of the message and encrypts the password before storage. Restrict access to the service account, key, database, `.env`, `.sessions/`, and backups. Use only trusted API hosts because they receive your bot token.
 
 ## Usage
 
@@ -132,6 +133,17 @@ Run commands from the repository root with the virtual environment active.
 | `python -m adobe_disconnect.cli.channel_stats CHANNEL` | Count videos on a Namasha channel's playlist page. |
 
 For folder uploads, use names such as `1405-01-16.mp4` or `1405-01-16-part2.mp4`. Link imports accept dates such as `1405-01-16` and `16/01/1405`.
+
+## LMS credentials and database upgrades
+
+The recorder needs the original password to sign in to the LMS. It uses [Fernet authenticated encryption](https://cryptography.io/en/latest/fernet/) for the password field and the temporary enrollment state. This protects the password in a database copy. It does not encrypt usernames, recordings, or the rest of the database.
+
+1. **Before upgrading**, stop any older instance, close other SQLite clients, and make a protected backup of `adobe.db`. Existing backups may still contain plaintext passwords.
+2. **Choose the key source** before the first launch. By default the application generates `~/.config/adobe-disconnect/lms.key` under the service user's home directory, with owner-only permissions on Linux. For a managed deployment, provide a persistent `LMS_ENCRYPTION_KEY` generated with `Fernet.generate_key()` instead. The environment value takes precedence.
+3. **Start the updated application** with the same working directory. Before polling or scanning, it encrypts legacy text passwords in one SQLite transaction. Existing account IDs, course assignments, and episode records stay intact. Subsequent starts validate encrypted entries without rewriting them.
+4. **Back up the key separately** from the database. On another host, restore the original key before starting the service. When using containers, persist the key across deployments.
+
+A missing or incorrect key or an unreadable encrypted value stops startup. Restore the matching key and database. Generating a new key cannot recover old passwords. To run a pre-encryption release again, restore its corresponding pre-upgrade backup.
 
 ## Deployment and upgrades
 
