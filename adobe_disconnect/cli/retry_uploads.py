@@ -1,28 +1,15 @@
 import asyncio
-import os
-from getpass import getpass
 
 from sqlalchemy import select
 
-from adobe_disconnect.platforms.namasha import Namasha
 from adobe_disconnect.storage.database import async_session
 from adobe_disconnect.storage.models import Course, RecordedEpisode
 from adobe_disconnect.upload import publish
 
+from .common import namasha_client
 
-async def main():
-    # 1. Connect to Namasha
-    client = Namasha()
-    try:
-        client.login()
-        print("Namasha session loaded.\n")
-    except Exception:
-        username = os.getenv("NAMASHA_USERNAME") or input("Namasha username: ").strip()
-        password = os.getenv("NAMASHA_PASSWORD") or getpass("Namasha password: ").strip()
-        client = Namasha(username, password)
-        client.login()
-        print("Login successful.\n")
 
+async def retry(client):
     # 2. List courses that have retryable episodes
     async with async_session() as session:
         # Get distinct course codes with at least one failed episode
@@ -65,7 +52,7 @@ async def main():
         )
         episodes = result.scalars().all()
 
-        print(f"\nFailed episodes for {selected_name}:")
+        print(f"\nRetryable episodes for {selected_name}:")
         for i, ep in enumerate(episodes, 1):
             print(f"  {i}. {ep.title} (ID {ep.id})")
 
@@ -98,4 +85,5 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    with namasha_client() as client:
+        asyncio.run(retry(client))

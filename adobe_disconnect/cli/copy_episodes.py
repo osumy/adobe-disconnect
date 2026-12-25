@@ -4,38 +4,17 @@ import shutil
 from collections import defaultdict
 
 from persiantools.jdatetime import JalaliDate
-from sqlalchemy import select
 
-from adobe_disconnect.storage.database import async_session
-from adobe_disconnect.storage.models import RecUserCourse, RecordedEpisode, RecUser, Course
+from .common import choose_assignment
 
 
 async def main():
     print("=== Copy episodes by course ===")
 
-    # 1. List assignments
-    async with async_session() as session:
-        result = await session.execute(
-            select(RecUserCourse, RecUser.full_name, Course.name)
-            .join(RecUser, RecUserCourse.rec_user_id == RecUser.id)
-            .join(Course, RecUserCourse.course_code == Course.code)
-        )
-        rows = result.all()
-        if not rows:
-            print("No courses found.")
-            return
-
-        print("Available assignments:")
-        for i, (rc, user_name, course_name) in enumerate(rows, 1):
-            print(f"{i}. {course_name} (user: {user_name})")
-
-        choice = input("\nSelect assignment number: ").strip()
-        try:
-            idx = int(choice) - 1
-            rec_user_course, user_name, course_name = rows[idx]
-        except (ValueError, IndexError):
-            print("Invalid selection.")
-            return
+    selection = await choose_assignment()
+    if not selection:
+        return
+    _, _, episodes = selection
 
     # 2. Destination folder
     dest_folder = input("Enter destination folder path: ").strip()
@@ -47,22 +26,6 @@ async def main():
             print(f"Cannot create folder: {e}")
             return
 
-    # 3. Fetch episodes, ordered by date
-    async with async_session() as session:
-        episodes = await session.execute(
-            select(RecordedEpisode)
-            .where(
-                RecordedEpisode.course_code == rec_user_course.course_code,
-                RecordedEpisode.rec_user_id == rec_user_course.rec_user_id
-            )
-            .order_by(RecordedEpisode.recording_date.asc(), RecordedEpisode.episode_number.asc())
-        )
-        episodes = episodes.scalars().all()
-
-    if not episodes:
-        print("No episodes found.")
-        return
-
     # 4. Group by Persian (Jalali) date, skip episodes without a date
     date_groups = defaultdict(list)
     skipped_no_date = 0
@@ -73,7 +36,7 @@ async def main():
 
         # Convert Gregorian datetime to Jalali date
         try:
-            jdate = JalaliDate(ep.recording_date.date())   # Jalali date (year, month, day)
+            jdate = JalaliDate(ep.recording_date.date())  # Jalali date (year, month, day)
         except Exception as e:
             print(f"Conversion error for episode {ep.id}: {e} – skipping")
             continue
@@ -111,6 +74,7 @@ async def main():
 
     total_valid = sum(len(g) for g in date_groups.values())
     print(f"\nDone. {copied}/{total_valid} episodes copied.")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

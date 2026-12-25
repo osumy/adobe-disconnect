@@ -1,22 +1,20 @@
 import requests
 from bs4 import BeautifulSoup
 
-# Channel ID: change this to the one you want
-CHANNEL_ID = "example"
 
 def convert_persian_digits(text: str) -> int:
     """Convert Persian/Arabic digits to an integer."""
-    persian_digits = "۰۱۲۳۴۵۶۷۸۹"
-    english_digits = "0123456789"
-    translation_table = str.maketrans(persian_digits, english_digits)
-    return int(text.translate(translation_table))
+    return int(text.replace("٬", "").replace(",", ""))
+
 
 def get_channel_stats(channel_id: str):
     url = f"https://www.namasha.com/{channel_id}/playlists"
     headers = {
-        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                       "AppleWebKit/537.36 (KHTML, like Gecko) "
-                       "Chrome/120.0.0.0 Safari/537.36")
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0.0.0 Safari/537.36"
+        )
     }
 
     resp = requests.get(url, headers=headers, timeout=15)
@@ -49,5 +47,10 @@ def get_channel_stats(channel_id: str):
     print(f"Total videos: {total_videos}")
     print(f"Average videos per playlist: {average_videos:.2f}")
 
+
 if __name__ == "__main__":
-    get_channel_stats(CHANNEL_ID)
+    from argparse import ArgumentParser
+
+    parser = ArgumentParser(description="Count videos in Namasha playlists")
+    parser.add_argument("channel")
+    get_channel_stats(parser.parse_args().channel)
