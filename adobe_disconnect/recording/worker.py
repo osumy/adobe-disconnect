@@ -24,119 +24,10 @@ def get_namasha():
             username=config.NAMASHA_USERNAME,
             password=config.NAMASHA_PASSWORD
         )
-        # login (will use cached session if available)
-        _namasha_client.login()
-        log.info("Namasha logged in")
     return _namasha_client
 
 from .settings import get_effective_config
-
-async def _real_upload(episode, session):
-    """Perform the actual upload of a recorded episode."""
-    # Fetch course and assignment info
-    course = await session.get(Course, episode.course_code)
-    rec_user_course = await session.get(RecUserCourse, (episode.rec_user_id, episode.course_code))
-    if not rec_user_course or not course:
-        raise Exception("Missing course or assignment data")
-
-    # Prepare metadata
-    title = episode.title
-    tags_str = rec_user_course.tags or ""
-    #tag_list = [t.strip() for t in tags_str.split(",") if t.strip()]
-    #if not tag_list:
-    #    tag_list = ["ویدیوی ضبط شده", "شهید بهشتی", "دانشکده ریاضی"]
-
-    description = episode.persian_date_str or ""
-
-    # # Determine playlist logic
-    # new_playlist = None
-    # playlist_ids = None
-    # if rec_user_course.playlist_id:
-    #     playlist_ids = [rec_user_course.playlist_id]
-    # else:
-    #     new_playlist = [rec_user_course.title_prefix or course.name]
-
-
-    # Playlist logic
-    playlist_ids = []
-    if rec_user_course.playlist_id:
-        playlist_ids = [rec_user_course.playlist_id]
-    else:
-        # create a new playlist
-        playlist_name = rec_user_course.title_prefix or course.name
-        try:
-            nm = get_namasha()
-            new_pl_id = nm.create_playlist(playlist_name)
-            # ensure we store it as an integer (Namasha returns numeric string)
-            rec_user_course.playlist_id = int(new_pl_id)
-            playlist_ids = [rec_user_course.playlist_id]
-            # persist the new playlist ID immediately
-            async with async_session() as sess2:
-                rcu = await sess2.get(RecUserCourse, (rec_user_course.rec_user_id, rec_user_course.course_code))
-                if rcu:
-                    rcu.playlist_id = rec_user_course.playlist_id
-                    await sess2.commit()
-        except Exception as e:
-            log.error(f"Failed to create playlist: {e}")
-            # fallback: upload without playlist
-            playlist_ids = []
-
-    video_path = f"{config.FILES_PATH}/{episode.id}.mp4"
-
-    nm = get_namasha()
-
-    # Attempt upload up to 3 times
-    # last_error = None
-    for attempt in range(1, 4):
-        try:
-            # video = ap.upload_video(
-            #     video=video_path,
-            #     title=title,
-            #     category=VideoCategory.EDUCATION,
-            #     tag_list=tags_str,
-            #     comment="no",
-            #     watermark=False,
-            #     inappropriate_child_content=False,
-            #     description=description,
-            #     new_playlist=new_playlist,
-            #     playlist_ids=playlist_ids,
-            # )
-
-            video_id, video_url = nm.upload_video(
-                file_path=video_path,
-                title=title,
-                description=description,
-                tags=tags_str,
-                category_id=9,                # Education
-                playlist_ids=playlist_ids
-            )
-            log.info(f"Episode {episode.id} uploaded to Namasha, id={video_id}, url={video_url}")
-            return  # success
-
-            # # If this was the first episode of the course, save the playlist id
-            # if not rec_user_course.playlist_id:
-            #     playlists = ap.get_my_playlists()
-            #     for pl in playlists:
-            #         if pl['title'] == new_playlist[0]:
-            #             rec_user_course.playlist_id = pl['id']
-            #             break
-            #     # Update the assignment in the DB
-            #     # (We need a new session or use the existing one; we'll use a separate transaction)
-            #     async with async_session() as sess2:
-            #         rcu = await sess2.get(RecUserCourse, (rec_user_course.rec_user_id, rec_user_course.course_code))
-            #         if rcu:
-            #             rcu.playlist_id = rec_user_course.playlist_id
-            #             await sess2.commit()
-
-            # return  # success
-
-        except Exception as e:
-            # last_error = str(e)
-            log.error(f"Upload attempt {attempt} failed: {e}")
-            time.sleep(5)
-
-    # All attempts failed
-    raise Exception("All upload attempts failed")
+from adobe_disconnect.upload import publish
 
 # ----------------------------------------------------------------------
 # Flag file paths
@@ -277,16 +168,7 @@ async def record_and_upload(episode, session):
     )
     await session.commit()
 
-    try:
-        ep = await session.get(RecordedEpisode, episode.id)
-        await _real_upload(ep, session)
-        await session.execute(update(RecordedEpisode).where(RecordedEpisode.id == episode.id).values(status="uploaded", uploaded_at=datetime.utcnow()))
-        await session.commit()
-        log.info(f"Episode {episode.id} uploaded")
-    except Exception as e:
-        log.error(f"Upload failed for episode {episode.id}: {e}")
-        await session.execute(update(RecordedEpisode).where(RecordedEpisode.id == episode.id).values(status="failed", last_error=str(e)[:500]))
-        await session.commit()
+    await publish(session,episode,get_namasha(),attempts=3)
 
 # ----------------------------------------------------------------------
 # Main recorder cycle
