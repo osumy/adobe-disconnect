@@ -2,6 +2,9 @@ from datetime import UTC, datetime
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import declarative_base
+from sqlalchemy.types import LargeBinary, TypeDecorator
+
+from .credentials import decrypt_password, encrypt_password
 
 Base = declarative_base()
 
@@ -11,12 +14,25 @@ def utc_now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+class LMSPassword(TypeDecorator[str]):
+    """The ORM accepts strings but only binds encrypted bytes to SQLite."""
+
+    impl = LargeBinary
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return encrypt_password(value) if value is not None else None
+
+    def process_result_value(self, value, dialect):
+        return decrypt_password(value) if value is not None else None
+
+
 class RecUser(Base):
     __tablename__ = "rec_users"
 
     id = Column(Integer, primary_key=True)
     username = Column(String, unique=True, nullable=False)
-    password = Column(String, nullable=False)
+    password = Column(LMSPassword(), nullable=False)
     full_name = Column(String)
     major_id = Column(Integer, default=0)
 
