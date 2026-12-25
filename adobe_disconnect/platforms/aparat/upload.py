@@ -3,7 +3,7 @@ import mimetypes
 import os
 import uuid
 
-import requests
+from requests_toolbelt import MultipartEncoder
 
 from .endpoints import base_url, upload_base_url
 from .enums import VideoCategory
@@ -17,13 +17,15 @@ class UploadMixin:
 
         :return: A unique UUID.
         """
-        while True:
+        for _ in range(6):
             new_uuid = str(uuid.uuid4())
             check_url = f"{upload_base_url}/chunks/{new_uuid}"
             response = self.session.head(check_url, timeout=timeout)
 
             if response.status_code == 404:
                 return new_uuid
+            response.raise_for_status()
+        raise RuntimeError("Could not reserve a unique upload identifier")
 
     def upload_video(
         self,
@@ -57,58 +59,54 @@ class UploadMixin:
         response = self.session.post(
             f"{base_url}/api/fa/v1/video/upload/upload_url", json=json_data, timeout=timeout
         )
-        print("Upload URL Status:", response.status_code)
-        print("Upload URL Response:", response.text)
         if not response.text.strip():
             raise Exception("Aparat upload_url returned an empty response. Session may be expired.")
         try:
             data = response.json()
         except Exception as e:
-            raise Exception(f"Failed to parse upload_url response: {response.text}") from e
+            raise Exception("Failed to parse upload_url response") from e
 
         if "data" not in data or len(data["data"]) == 0:
-            raise Exception(f"Invalid upload_url response: {data}")
+            raise Exception("Invalid upload_url response")
 
         size = os.path.getsize(video)
         headers = {"x-token": data["data"][0]["attributes"]["token"]}
-        uploadId = data["data"][0]["attributes"]["uploadId"]
+        upload_id = data["data"][0]["attributes"]["uploadId"]
         uuid_ = self.__generate_unique_uuid(timeout)
 
-        # Prepare files for upload
-        files = {
-            "qqpartindex": (None, "0"),
-            "qqchunksize": (None, size),
-            "qqpartbyteoffset": (None, "0"),
-            "qqtotalfilesize": (None, size),
-            "qqtype": (None, mime_type),
-            "qquuid": (None, uuid_),
-            "qqfilename": (None, video),
-            "qqfilepath": (None, video),
-            "qqtotalparts": (None, "1"),
-            "qqfile": (video, open(video, "rb"), "application/octet-stream"),
-        }
-
-        # Upload video file
-        response = requests.post(f"{upload_base_url}/upload", headers=headers, files=files)
-        print("File Upload Status:", response.status_code)
-        print("File Upload Response:", response.text)
-        if not response.text.strip():
-            raise Exception("File upload returned empty response")
-        try:
-            file_result = response.json()
-        except Exception as e:
-            raise Exception(f"Failed to parse file upload response: {response.text}") from e
-        if not file_result.get("success"):
-            raise Exception(f"File upload not successful: {file_result}")
-
-        requests.post(f"{upload_base_url}/file/{uuid_}", timeout=timeout)
+        filename = os.path.basename(video)
+        with open(video, "rb") as stream:
+            body = MultipartEncoder(
+                fields={
+                    "qqpartindex": "0",
+                    "qqchunksize": str(size),
+                    "qqpartbyteoffset": "0",
+                    "qqtotalfilesize": str(size),
+                    "qqtype": mime_type,
+                    "qquuid": uuid_,
+                    "qqfilename": filename,
+                    "qqfilepath": filename,
+                    "qqtotalparts": "1",
+                    "qqfile": (filename, stream, "application/octet-stream"),
+                }
+            )
+            response = self.session.post(
+                f"{upload_base_url}/upload",
+                headers={**headers, "Content-Type": body.content_type},
+                data=body,
+                timeout=(timeout, 600),
+            )
+            response.raise_for_status()
+            if not response.json().get("success"):
+                raise RuntimeError("File upload failed")
+        self.session.post(f"{upload_base_url}/file/{uuid_}", timeout=timeout)
         chunk_data = {
             "qquuid": uuid_,
-            "qqfilename": video,
+            "qqfilename": filename,
             "qqtotalfilesize": size,
             "qqtotalparts": "1",
         }
-        requests.post(
+        self.session.post(
             f"{upload_base_url}/chunksdone", headers=headers, data=chunk_data, timeout=timeout
         )
 
@@ -121,7 +119,7 @@ class UploadMixin:
 
         # Prepare JSON data for video metadata
         meta_json = {
-            "uploadId": uploadId,
+            "uploadId": upload_id,
             "video": uuid_,
             "watermark": "1" if watermark else "0",
             "watermark_bool": watermark,
@@ -131,7 +129,7 @@ class UploadMixin:
             "descr": description,
             "thumbnail": thumbnail,
             "tags": "-".join(tag_list),
-            "category": category.value if type(category) == VideoCategory else category,
+            "category": category.value if isinstance(category, VideoCategory) else category,
             "upload_base_url": upload_base_url,
             "new_playlist": new_playlist if new_playlist else [],
             "playlist_temp": "",
@@ -144,19 +142,17 @@ class UploadMixin:
 
         # Upload video metadata
         response = self.session.post(
-            f"{base_url}/api/fa/v1/video/upload/upload/uploadId/{uploadId}",
+            f"{base_url}/api/fa/v1/video/upload/upload/uploadId/{upload_id}",
             json=meta_json,
             timeout=timeout,
         )
-        print("Meta Status Code:", response.status_code)
-        print("Meta Response Text:", response.text)
         if not response.text.strip():
             raise Exception("Aparat metadata upload returned empty response")
         try:
             data = response.json()
         except Exception as e:
-            raise Exception(f"Failed to parse metadata response: {response.text}") from e
+            raise Exception("Failed to parse metadata response") from e
         if "data" in data:
             return self.get_my_video(id=data["data"]["id"])
         else:
-            raise ValueError(f"Unexpected metadata response: {data}")
+            raise ValueError("Unexpected metadata response")

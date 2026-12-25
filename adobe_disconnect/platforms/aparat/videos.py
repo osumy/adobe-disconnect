@@ -337,7 +337,7 @@ class Video:
         else:
             file_path = url.split("/")[-1].split("?")[0]
 
-        with self.session.get(url, stream=True) as r:
+        with self.session.get(url, stream=True, timeout=(15, 120)) as r:
             r.raise_for_status()
             total_size = int(r.headers.get("Content-Length", 0))
             chunk_size = 1024 * 1024  # 1 MB

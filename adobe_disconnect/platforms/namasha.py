@@ -30,6 +30,7 @@ from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
+from requests_toolbelt import MultipartEncoder
 
 from adobe_disconnect.platforms.cookies import cookie_path, load_cookies, save_cookies
 
@@ -213,11 +214,18 @@ class Namasha:
         # 2. Upload file
         file_name = os.path.basename(file_path)
         with open(file_path, "rb") as f:
-            files = {"File": (file_name, f, "video/mp4")}
-            data = {"__RequestVerificationToken": token}
-            upload_resp = self.session.post(upload_url, files=files, data=data, timeout=30)
+            body = MultipartEncoder(
+                fields={"__RequestVerificationToken": token, "File": (file_name, f, "video/mp4")}
+            )
+            upload_resp = self.session.post(
+                upload_url,
+                data=body,
+                headers={"Content-Type": body.content_type},
+                timeout=(30, 600),
+            )
+            upload_resp.raise_for_status()
             if upload_resp.status_code != 200:
-                raise Exception(f"File upload failed (HTTP {upload_resp.status_code})")
+                raise RuntimeError("Unexpected response from upload server")
 
         # 3. Publish video
         publish_data = [
@@ -242,7 +250,6 @@ class Namasha:
         if not pub_result.get("success"):
             raise Exception(f"Publish failed: {pub_result}")
 
-        self._save_session()
         return pub_result["videoId"], pub_result["videoUrl"]
 
     def close(self):
