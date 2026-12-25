@@ -17,14 +17,14 @@ log = logging.getLogger(__name__)
 async def start_cmd(message: Message, state: FSMContext):
     await state.clear()
     await message.answer(
-        f"سلام {message.from_user.first_name}! 👋\nبه Adobe Disconnect خوش اومدی.\n"
-        "از منوی زیر می‌تونی ضبط کلاس‌ها رو مدیریت کنی:",
+        f"Hello, {message.from_user.first_name}! 👋\nWelcome to Adobe Disconnect.\n"
+        "Choose an option to manage your class recordings.",
         reply_markup=recording_menu,
     )
 
 
 @router.message(Command("cancel"))
-@router.message(F.text == "🔙 بازگشت")
+@router.message(F.text == "🔙 Back")
 async def back_to_menu(message: Message, state: FSMContext):
     await state.clear()
-    await message.answer("📽 منوی ضبط کلاس‌ها", reply_markup=recording_menu)
+    await message.answer("📽 Recording menu", reply_markup=recording_menu)

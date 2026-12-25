@@ -33,19 +33,19 @@ class AddAccount(StatesGroup):
     waiting_major = State()
 
 
-@router.message(F.text == "➕ افزودن اکانت")
+@router.message(F.text == "➕ Add Account")
 async def add_account_start(message: Message, state: FSMContext):
     await state.set_state(AddAccount.waiting_username)
-    await message.answer(
-        "📝 لطفاً نام کاربری سامانه LMS خود را وارد کنید:", reply_markup=ReplyKeyboardRemove()
-    )
+    await message.answer("📝 Enter your LMS username.", reply_markup=ReplyKeyboardRemove())
 
 
 @router.message(AddAccount.waiting_username, F.text)
 async def process_username(message: Message, state: FSMContext):
     await state.update_data(username=message.text)
     await state.set_state(AddAccount.waiting_password)
-    await message.answer("🔒 حالا رمز عبور سامانه LMS خود را وارد کنید:")
+    await message.answer(
+        "🔒 Enter your LMS password. The recorder stores it in the local database."
+    )
 
 
 @router.message(AddAccount.waiting_password, F.text)
@@ -55,14 +55,14 @@ async def process_password(message: Message, state: FSMContext):
     try:
         await message.delete()
     except TelegramAPIError:
-        await message.answer("پیام حاوی رمز را از گفت‌وگو حذف کنید.")
-    await message.answer("🎓 لطفاً رشته خود را انتخاب کنید:", reply_markup=major_selection_kb())
+        await message.answer("Please delete the message containing your password.")
+    await message.answer("🎓 Select your field of study.", reply_markup=major_selection_kb())
 
 
 @router.callback_query(AddAccount.waiting_major, F.data.startswith("major:"))
 async def process_major(callback: CallbackQuery, state: FSMContext):
     try:
-        await callback.answer("⏳ در حال اتصال به سامانه LMS...")
+        await callback.answer("⏳ Connecting to the LMS…")
     except Exception as e:
         log.warning(f"Could not answer callback: {e}")
 
@@ -75,7 +75,9 @@ async def process_major(callback: CallbackQuery, state: FSMContext):
         full_name = await asyncio.to_thread(fetch_full_name, domain, username, password)
     except Exception as e:
         log.error(f"Failed to fetch full name: {e}")
-        await callback.message.answer("❌ خطا در دریافت اطلاعات از سامانه. لطفاً دوباره تلاش کنید.")
+        await callback.message.answer(
+            "❌ Could not load your LMS profile. Check your credentials and try again."
+        )
         await state.clear()
         return
 
@@ -88,26 +90,28 @@ async def process_major(callback: CallbackQuery, state: FSMContext):
             await session.commit()
         except IntegrityError:
             await state.clear()
-            await callback.message.answer("این حساب قبلاً ثبت شده است.", reply_markup=recording_menu)
+            await callback.message.answer(
+                "This account is already registered.", reply_markup=recording_menu
+            )
             return
 
     await callback.message.answer(
-        f"✅ اکانت با موفقیت اضافه شد!\n👤 نام: {full_name}\n🎓 رشته: {MAJORS.get(major_id, 'نامشخص')}",
+        f"✅ Account added.\n👤 Name: {full_name}\n🎓 Field: {MAJORS.get(major_id, 'Unknown')}",
         reply_markup=recording_menu,
     )
     await state.clear()
 
 
-@router.message(F.text == "📋 لیست اکانت‌ها")
+@router.message(F.text == "📋 Accounts")
 async def list_accounts(message: Message):
     async with async_session() as session:
         result = await session.execute(select(RecUser))
         users = result.scalars().all()
     if not users:
-        await message.answer("📋 هیچ اکانتی ثبت نشده. ابتدا یک اکانت اضافه کنید.")
+        await message.answer("📋 Add an LMS account first.")
         return
-    text = "📋 لیست اکانت‌های ضبط:\n\n"
+    text = "📋 LMS accounts\n\n"
     for u in users:
-        major = MAJORS.get(u.major_id, "نامشخص")
+        major = MAJORS.get(u.major_id, "Unknown")
         text += f"• {u.full_name} - {major}\n"
     await message.answer(text)

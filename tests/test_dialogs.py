@@ -18,7 +18,11 @@ async def test_episode_pages(sessions, monkeypatch):
         session.add_all(
             [
                 RecordedEpisode(
-                    course_code="x", rec_user_id=1, source_url=str(i), episode_number=i, title="درس"
+                    course_code="x",
+                    rec_user_id=1,
+                    source_url=str(i),
+                    episode_number=i,
+                    title="Course",
                 )
                 for i in range(11)
             ]

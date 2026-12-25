@@ -8,9 +8,9 @@ from aiogram.types import (
 # ----- Reply Keyboard (Recording Menu) -----
 recording_menu = ReplyKeyboardMarkup(
     keyboard=[
-        [KeyboardButton(text="📋 لیست اکانت‌ها"), KeyboardButton(text="➕ افزودن اکانت")],
-        [KeyboardButton(text="📚 انتخاب درس"), KeyboardButton(text="⚙️ مدیریت درس‌ها")],
-        [KeyboardButton(text="🎛 مدیریت ضبط")],
+        [KeyboardButton(text="📋 Accounts"), KeyboardButton(text="➕ Add Account")],
+        [KeyboardButton(text="📚 Select Course"), KeyboardButton(text="⚙️ Manage Courses")],
+        [KeyboardButton(text="🎛 Recording Controls")],
     ],
     resize_keyboard=True,
 )
@@ -20,12 +20,12 @@ recording_control_kb = ReplyKeyboardMarkup(
     keyboard=[
         [KeyboardButton(text="Stop Recording"), KeyboardButton(text="Start Recording")],
         [KeyboardButton(text="Skip Recording"), KeyboardButton(text="Default Config")],
-        [KeyboardButton(text="🔙 بازگشت")],
+        [KeyboardButton(text="🔙 Back")],
     ],
     resize_keyboard=True,
 )
 
-MAJORS = {0: "علوم کامپیوتر", 1: "ریاضی", 2: "آمار", 3: "بیم‌سنجی"}
+MAJORS = {0: "Computer Science", 1: "Mathematics", 2: "Statistics", 3: "Actuarial Science"}
 
 
 def major_selection_kb():
@@ -61,7 +61,7 @@ def manage_course_actions_kb(rec_user_id: int, course_code: str):
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="📑 قسمت‌ها", callback_data=f"list_parts:{rec_user_id}:{course_code}"
+                    text="📑 Episodes", callback_data=f"list_parts:{rec_user_id}:{course_code}"
                 )
             ],
             [
@@ -71,7 +71,8 @@ def manage_course_actions_kb(rec_user_id: int, course_code: str):
             ],
             [
                 InlineKeyboardButton(
-                    text="🗑 حذف", callback_data=f"delete_course:{rec_user_id}:{course_code}"
+                    text="🗑 Remove Assignment",
+                    callback_data=f"delete_course:{rec_user_id}:{course_code}",
                 )
             ],
         ]

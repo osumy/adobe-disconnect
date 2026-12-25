@@ -66,7 +66,7 @@ def numbered_entries(entries, first, title):
         parts = list(items)
         for index, (path, _, _) in enumerate(parts, 1):
             suffix = f"-{index}" if len(parts) > 1 else ""
-            yield path, f"{title} - قسمت {number}{suffix}", persian_date_to_text(date)
+            yield path, f"{title} - Episode {number}{suffix}", persian_date_to_text(date)
 
 
 def upload_dated(client, folder):

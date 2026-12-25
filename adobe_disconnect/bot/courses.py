@@ -15,7 +15,7 @@ router = Router()
 log = logging.getLogger(__name__)
 
 
-@router.message(F.text == "⚙️ مدیریت درس‌ها")
+@router.message(F.text == "⚙️ Manage Courses")
 async def manage_courses(message: Message):
     async with async_session() as session:
         result = await session.execute(
@@ -25,7 +25,7 @@ async def manage_courses(message: Message):
         )
         rows = result.all()
     if not rows:
-        await message.answer("📋 هیچ درسی به هیچ حسابی اختصاص داده نشده است.")
+        await message.answer("📋 No courses are assigned yet.")
         return
     assignments = []
     for row in rows:
@@ -36,7 +36,7 @@ async def manage_courses(message: Message):
         assignments.append((rec_user_course.rec_user_id, rec_user_course.course_code, label))
     keyboard = manage_courses_list_kb(assignments)
     await message.answer(
-        "⚙️ مدیریت درس‌ها (برای حذف یا دیدن بخش‌ها کلیک کنید):", reply_markup=keyboard
+        "⚙️ Select a course to manage its episodes, settings or assignment.", reply_markup=keyboard
     )
 
 
@@ -49,7 +49,7 @@ async def manage_course_callback(callback: CallbackQuery):
     rec_user_id = int(parts[1])
     course_code = parts[2]
     await callback.message.answer(
-        "عملیات مورد نظر را انتخاب کنید:",
+        "Choose a course action.",
         reply_markup=manage_course_actions_kb(rec_user_id, course_code),
     )
     try:
@@ -73,8 +73,8 @@ async def delete_course(callback: CallbackQuery):
         )
         assignment = result.scalar_one_or_none()
         if not assignment:
-            await callback.answer("این ارتباط قبلاً حذف شده است.", show_alert=True)
+            await callback.answer("This assignment has already been removed.", show_alert=True)
             return
         await session.delete(assignment)
         await session.commit()
-    await callback.answer("✅ ارتباط حذف شد.")
+    await callback.answer("✅ Course assignment removed.")

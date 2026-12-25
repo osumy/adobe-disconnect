@@ -21,24 +21,27 @@ async def test_order_and_deduplication(sessions):
             ]
         ]
         for _ in range(2):
-            await queue_recordings(session, assignment, "درس", records)
+            await queue_recordings(session, assignment, "Course", records)
         await queue_recordings(
-            session, assignment, "درس", [dict(source_url="d", recording_date=datetime(2026, 1, 2))]
+            session,
+            assignment,
+            "Course",
+            [dict(source_url="d", recording_date=datetime(2026, 1, 2))],
         )
         episodes = (
             await session.scalars(select(RecordedEpisode).order_by(RecordedEpisode.id))
         ).all()
         assert [(e.source_url, e.title) for e in episodes] == [
-            ("c", "درس - قسمت 1"),
-            ("a", "درس - قسمت 2-1"),
-            ("b", "درس - قسمت 2-2"),
-            ("d", "درس - قسمت 3"),
+            ("c", "Course - Episode 1"),
+            ("a", "Course - Episode 2-1"),
+            ("b", "Course - Episode 2-2"),
+            ("d", "Course - Episode 3"),
         ]
 
 
 def test_recording_page(monkeypatch):
     soup = BeautifulSoup(
-        '<ul><li><a href="?action=recording.view">درس</a> (۱۶ فروردین ۱۴۰۵، ۱:۳۶ عصر)</li></ul>',
+        '<ul><li><a href="?action=recording.view">Course</a> (۱۶ فروردین ۱۴۰۵، ۱:۳۶ عصر)</li></ul>',
         "html.parser",
     )
     monkeypatch.setattr(client, "_page", lambda *args: soup)

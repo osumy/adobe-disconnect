@@ -30,18 +30,18 @@ class CourseConfig(StatesGroup):
 
 def describe(cfg: dict) -> str:
     return (
-        f"ابعاد تصویر: {cfg['resolution']}\n"
-        f"فریم در ثانیه: {cfg['framerate']}\n"
+        f"Resolution: {cfg['resolution']}\n"
+        f"Frame rate (fps): {cfg['framerate']}\n"
         f"CRF: {cfg['crf']}\n"
-        f"نرخ بیت صدا: {cfg['audio_bitrate']}\n\n"
-        'تغییرات را به صورت JSON بفرستید. نمونه\n{"resolution":"1920x1080","framerate":10}'
+        f"Audio bitrate: {cfg['audio_bitrate']}\n\n"
+        'Send your changes as JSON, for example\n{"resolution":"1920x1080","framerate":10}'
     )
 
 
 @router.message(F.text == "Default Config")
 async def show_default_config(message: Message, state: FSMContext):
     await message.answer(
-        "⚙️ تنظیمات پیش‌فرض ضبط\n" + describe(load_default_config()),
+        "⚙️ Default recording settings\n" + describe(load_default_config()),
         reply_markup=ReplyKeyboardRemove(),
     )
     await state.set_state(DefaultConfig.waiting_for_json)
@@ -53,14 +53,14 @@ async def course_config_callback(callback: CallbackQuery, state: FSMContext):
     async with async_session() as session:
         assignment = await session.get(RecUserCourse, (int(uid), code))
         if not assignment:
-            await callback.answer("درس پیدا نشد.", show_alert=True)
+            await callback.answer("Course not found.", show_alert=True)
             return
     await state.set_data({"key": (int(uid), code)})
     await state.set_state(CourseConfig.waiting_for_json)
     text = (
-        "⚙️ تنظیمات این درس\n"
+        "⚙️ Course settings\n"
         + describe(get_effective_config(assignment))
-        + "\nبرای بازگشت به پیش‌فرض {} بفرستید."
+        + "\nSend {} to reset this course to the defaults."
     )
     await callback.message.answer(text, reply_markup=ReplyKeyboardRemove())
     await callback.answer()
@@ -72,7 +72,7 @@ async def save_settings(message: Message, state: FSMContext):
     try:
         values = validate(json.loads(message.text))
     except ValueError as exc:
-        await message.answer(f"تنظیمات نامعتبر است. دوباره تلاش کنید یا /cancel بفرستید.\n{exc}")
+        await message.answer(f"Invalid settings. Try again or send /cancel.\n{exc}")
         return
     if await state.get_state() == DefaultConfig.waiting_for_json.state:
         update_defaults(values)
@@ -82,9 +82,9 @@ async def save_settings(message: Message, state: FSMContext):
             assignment = await session.get(RecUserCourse, key)
             if not assignment:
                 await state.clear()
-                await message.answer("درس پیدا نشد.", reply_markup=recording_menu)
+                await message.answer("Course not found.", reply_markup=recording_menu)
                 return
             assignment.recording_config = json.dumps(values) if values else None
             await session.commit()
     await state.clear()
-    await message.answer("✅ تنظیمات ذخیره شد.", reply_markup=recording_menu)
+    await message.answer("✅ Settings saved.", reply_markup=recording_menu)

@@ -13,12 +13,12 @@ from adobe_disconnect.storage.models import RecordedEpisode
 router = Router()
 log = logging.getLogger(__name__)
 STATUS_LABELS = {
-    "pending": "در انتظار",
-    "recording": "در حال ضبط",
-    "recorded": "ضبط شده",
-    "uploading": "در حال آپلود",
-    "uploaded": "آپلود شده",
-    "failed": "ناموفق",
+    "pending": "Pending",
+    "recording": "Recording",
+    "recorded": "Recorded",
+    "uploading": "Uploading",
+    "uploaded": "Uploaded",
+    "failed": "Failed",
 }
 
 EDITABLE = ("pending", "recorded", "uploaded", "failed")
@@ -54,7 +54,7 @@ async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
         episodes = result.scalars().all()
 
     if not episodes:
-        await callback.message.answer("هنوز قسمتی برای این درس ثبت نشده است.")
+        await callback.message.answer("No episodes have been found for this course yet.")
         await callback.answer()
         return
 
@@ -69,7 +69,7 @@ async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
             ]
         )
     navigation = []
-    for index, name in ((page - 1, "قبلی"), (page + 1, "بعدی")):
+    for index, name in ((page - 1, "Previous"), (page + 1, "Next")):
         if index >= 0 and (index < page or len(episodes) > page_size):
             navigation.append(
                 InlineKeyboardButton(
@@ -78,10 +78,10 @@ async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
             )
     if navigation:
         keyboard_buttons.append(navigation)
-    message_text = f"📑 قسمت‌ها · صفحه {page + 1}"
+    message_text = f"📑 Episodes · Page {page + 1}"
     # Cancel/back button
     keyboard_buttons.append(
-        [InlineKeyboardButton(text="🔙 بازگشت", callback_data="cancel_change_status")]
+        [InlineKeyboardButton(text="🔙 Back", callback_data="cancel_change_status")]
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=keyboard_buttons)
 
@@ -95,7 +95,7 @@ async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
 @router.callback_query(F.data == "cancel_change_status", ChangeEpisodeStatus.selecting_new_status)
 async def cancel_change_status(callback: CallbackQuery, state: FSMContext):
     await state.clear()
-    await callback.message.answer("لغو شد.", reply_markup=recording_menu)
+    await callback.message.answer("Canceled.", reply_markup=recording_menu)
     await callback.answer()
 
 
@@ -103,12 +103,12 @@ async def cancel_change_status(callback: CallbackQuery, state: FSMContext):
 async def select_episode_for_status_change(callback: CallbackQuery, state: FSMContext):
     episode_id = int(callback.data.split(":")[1])
     if episode_id not in (await state.get_data()).get("episode_ids", []):
-        await callback.answer("دکمه مربوط به صفحه دیگری است.", show_alert=True)
+        await callback.answer("Please use a button on the current page.", show_alert=True)
         return
     async with async_session() as session:
         episode = await session.get(RecordedEpisode, episode_id)
         if not episode:
-            await callback.answer("قسمت پیدا نشد.", show_alert=True)
+            await callback.answer("Episode not found.", show_alert=True)
             return
 
     await state.update_data(episode_id=episode_id)
@@ -116,7 +116,7 @@ async def select_episode_for_status_change(callback: CallbackQuery, state: FSMCo
 
     current_label = STATUS_LABELS.get(episode.status, episode.status)
 
-    message_text = f"{episode.title}\nوضعیت فعلی: {current_label}\nوضعیت جدید را انتخاب کنید."
+    message_text = f"{episode.title}\nCurrent status: {current_label}\nChoose a new status."
 
     # Offer common statuses (excluding transient ones like recording/uploading)
     available = EDITABLE
@@ -125,7 +125,7 @@ async def select_episode_for_status_change(callback: CallbackQuery, state: FSMCo
         label = STATUS_LABELS.get(s, s)
         callback_data = f"set_status:{episode_id}:{s}"
         buttons.append([InlineKeyboardButton(text=label, callback_data=callback_data)])
-    buttons.append([InlineKeyboardButton(text="🔙 بازگشت", callback_data="cancel_change_status")])
+    buttons.append([InlineKeyboardButton(text="🔙 Back", callback_data="cancel_change_status")])
     keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
 
     await callback.message.answer(message_text, reply_markup=keyboard)
@@ -136,18 +136,18 @@ async def select_episode_for_status_change(callback: CallbackQuery, state: FSMCo
 async def set_episode_status(callback: CallbackQuery, state: FSMContext):
     parts = callback.data.split(":")
     if len(parts) != 3:
-        await callback.answer("درخواست معتبر نیست.", show_alert=True)
+        await callback.answer("Invalid request.", show_alert=True)
         return
     episode_id = int(parts[1])
     new_status = parts[2]
     if new_status not in EDITABLE or (await state.get_data()).get("episode_id") != episode_id:
-        await callback.answer("درخواست معتبر نیست.", show_alert=True)
+        await callback.answer("Invalid request.", show_alert=True)
         return
 
     async with async_session() as session:
         episode = await session.get(RecordedEpisode, episode_id)
         if not episode:
-            await callback.answer("قسمت پیدا نشد.", show_alert=True)
+            await callback.answer("Episode not found.", show_alert=True)
             return
         result = await session.execute(
             update(RecordedEpisode)
@@ -155,13 +155,13 @@ async def set_episode_status(callback: CallbackQuery, state: FSMContext):
             .values(status=new_status)
         )
         if not result.rowcount:
-            await callback.answer("در حال ضبط یا آپلود است.", show_alert=True)
+            await callback.answer("This episode is being recorded or uploaded.", show_alert=True)
             return
         await session.commit()
 
     await state.clear()
     status_label = STATUS_LABELS[new_status]
     await callback.message.answer(
-        f"✅ وضعیت به «{status_label}» تغییر کرد.", reply_markup=recording_menu
+        f"✅ Status changed to {status_label}.", reply_markup=recording_menu
     )
     await callback.answer()

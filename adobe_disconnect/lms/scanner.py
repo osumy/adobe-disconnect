@@ -48,7 +48,7 @@ async def queue_recordings(session, assignment, prefix, recordings):
                     course_code=assignment.course_code,
                     rec_user_id=assignment.rec_user_id,
                     episode_number=number,
-                    title=f"{prefix} - قسمت {number}{suffix}",
+                    title=f"{prefix} - Episode {number}{suffix}",
                     source_url=record["source_url"],
                     recording_date=record["recording_date"],
                     persian_date_str=record.get("persian_date_str", ""),
