@@ -18,6 +18,7 @@ from adobe_disconnect.bot.keyboards import (
     recording_menu,
 )
 from adobe_disconnect.lms.client import fetch_full_name
+from adobe_disconnect.storage.credentials import decrypt_password, encrypt_password
 from adobe_disconnect.storage.database import async_session
 from adobe_disconnect.storage.models import RecUser
 
@@ -43,14 +44,12 @@ async def add_account_start(message: Message, state: FSMContext):
 async def process_username(message: Message, state: FSMContext):
     await state.update_data(username=message.text)
     await state.set_state(AddAccount.waiting_password)
-    await message.answer(
-        "🔒 Enter your LMS password. The recorder stores it in the local database."
-    )
+    await message.answer("🔒 Enter your LMS password. It will be encrypted before storage.")
 
 
 @router.message(AddAccount.waiting_password, F.text)
 async def process_password(message: Message, state: FSMContext):
-    await state.update_data(password=message.text)
+    await state.update_data(password_token=encrypt_password(message.text))
     await state.set_state(AddAccount.waiting_major)
     try:
         await message.delete()
@@ -69,16 +68,16 @@ async def process_major(callback: CallbackQuery, state: FSMContext):
     major_id = int(callback.data.split(":")[1])
     data = await state.get_data()
     username = data["username"]
-    password = data["password"]
+    await state.clear()
+    password = decrypt_password(data["password_token"])
     domain = "lms1.sbu.ac.ir"
     try:
         full_name = await asyncio.to_thread(fetch_full_name, domain, username, password)
     except Exception as e:
-        log.error(f"Failed to fetch full name: {e}")
+        log.warning("LMS profile lookup failed (%s)", type(e).__name__)
         await callback.message.answer(
             "❌ Could not load your LMS profile. Check your credentials and try again."
         )
-        await state.clear()
         return
 
     async with async_session() as session:
@@ -89,7 +88,6 @@ async def process_major(callback: CallbackQuery, state: FSMContext):
         try:
             await session.commit()
         except IntegrityError:
-            await state.clear()
             await callback.message.answer(
                 "This account is already registered.", reply_markup=recording_menu
             )
@@ -99,7 +97,6 @@ async def process_major(callback: CallbackQuery, state: FSMContext):
         f"✅ Account added.\n👤 Name: {full_name}\n🎓 Field: {MAJORS.get(major_id, 'Unknown')}",
         reply_markup=recording_menu,
     )
-    await state.clear()
 
 
 @router.message(F.text == "📋 Accounts")
