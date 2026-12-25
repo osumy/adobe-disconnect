@@ -1,0 +1,11 @@
+aiogram
+python-dotenv
+aiosqlite
+sqlalchemy[asyncio]
+persiantools
+requests
+beautifulsoup4
+bs4
+selenium
+python-magic
+tqdm
