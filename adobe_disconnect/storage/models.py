@@ -28,7 +28,7 @@ class Course(Base):
     name = Column(String(500), nullable=False)
     domain = Column(String(100), nullable=False)
     course_page_id = Column(Integer, nullable=False)
-    online_class_id = Column(Integer, nullable=True)  # می‌تواند None باشد
+    online_class_id = Column(Integer, nullable=True)
 
 
 class RecUserCourse(Base):
@@ -37,7 +37,7 @@ class RecUserCourse(Base):
     rec_user_id = Column(Integer, ForeignKey("rec_users.id"), primary_key=True)
     course_code = Column(String(50), ForeignKey("courses.code"), primary_key=True)
     created_at = Column(DateTime, default=utc_now)
-    recording_config = Column(Text)  # json string for future per-course settings
+    recording_config = Column(Text)
     title_prefix = Column(String(200))
     tags = Column(String(500))
     playlist_id = Column(Integer, nullable=True)

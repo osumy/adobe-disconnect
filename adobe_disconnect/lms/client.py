@@ -101,7 +101,7 @@ def fetch_recording_list(
             except ValueError as e:
                 log.warning(f"Failed to parse date '{date_str}': {e}")
 
-        # Extract title (everything before " - (سرور")
+        # The LMS appends a server label after the recording title.
         title = li_text.split(" - (سرور")[0].strip()
         recordings.append(
             {
