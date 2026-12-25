@@ -1,22 +1,41 @@
 # Adobe Disconnect
 
 [![Tests](https://github.com/osumy/adobe-disconnect/actions/workflows/test.yml/badge.svg)](https://github.com/osumy/adobe-disconnect/actions/workflows/test.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Recorder platform](https://img.shields.io/badge/recorder-Linux-333333?logo=linux&logoColor=white)
 
-مدیریت ضبط کلاس‌های Adobe Connect دانشگاه شهید بهشتی از طریق بات تلگرام یا بله. برنامه فهرست جلسات را از LMS می‌گیرد، پخش کلاس را در Chromium باز می‌کند و تصویر و صدا را با FFmpeg در فایل MP4 ذخیره می‌کند.
+Adobe Disconnect finds Adobe Connect recordings in Shahid Beheshti University's learning management system (LMS), plays them in Chromium, and captures video and audio as MP4 files. Operators manage a shared recording queue through Telegram, Bale, or both.
 
-- تلگرام حالت پیش‌فرض است. بله و اجرای هم‌زمان هر دو بات هم پشتیبانی می‌شوند.
-- اسکن هر دو ساعت اجرا می‌شود. در هر دور ضبط، از هر درس حداکثر یک قسمت انتخاب می‌شود. فاصله‌ی بین دو دور ۳۰ ثانیه است.
-- قسمت‌های یک روز در یک نوبت اسکن، شماره‌ی مشترک می‌گیرند. برای نمونه «جبر خطی - قسمت ۳-۱» و «جبر خطی - قسمت ۳-۲».
-- با تنظیم حساب نماشا، انتشار خودکار پس از ضبط فعال می‌شود. کلاینت آپارات مستقل است.
+[Quick start](#quick-start) · [Configuration](#configuration) · [Usage](#usage) · [CLI tools](#cli-tools) · [Development](#development)
 
-فقط کلاس‌هایی را ضبط یا منتشر کنید که برای آن‌ها اجازه دارید. افزودن حساب نماشا به معنی فعال شدن **انتشار خودکار** است.
+## Features
 
-## راه‌اندازی
+- Discover new sessions every two hours and skip previously seen recording links.
+- Group sessions by date, number multipart lectures, and parse Persian LMS timestamps.
+- Record one session at a time using a dedicated Xvfb display and PulseAudio sink.
+- Set global recording defaults and override them for individual courses.
+- Save videos locally or publish them to Namasha with playlists, tags, and upload retries.
+- Use the standalone Aparat client for video, playlist, user, and comment operations.
 
-برای خود ضبط به لینوکس، Python 3.11 یا جدیدتر، Chromium و درایور سازگار، FFmpeg، Xvfb و PulseAudio نیاز دارید. در دبیان با کاربر عادی اجرا کنید.
+> [!IMPORTANT]
+> Only record or publish classes you have permission to use. The recorder captures playback in real time. The LMS URLs and page selectors target Shahid Beheshti University.
+
+## Quick start
+
+### 1. Install the recorder dependencies
+
+Use Python 3.11 or later on Linux. On Debian, install Chromium and its matching driver alongside the audio and video tools.
 
 ```bash
-sudo apt install python3 python3-venv ffmpeg xvfb pulseaudio pulseaudio-utils chromium chromium-driver
+sudo apt update
+sudo apt install git python3 python3-venv ffmpeg xvfb pulseaudio pulseaudio-utils chromium chromium-driver
+```
+
+### 2. Set up the project
+
+Run the application as a regular user with access to PulseAudio.
+
+```bash
 git clone https://github.com/osumy/adobe-disconnect.git
 cd adobe-disconnect
 umask 077
@@ -26,60 +45,114 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-فایل [.env.example](.env.example) کلیدهای مورد نیاز را نشان می‌دهد. مقادیر واقعی را فقط در فایل محلی `.env` قرار دهید. شناسه‌های عددی مدیران را با کامای انگلیسی جدا کنید.
+### 3. Configure a bot
 
-| حالت | مقدار `BOT_PLATFORM` | توکن و فهرست دسترسی |
-| --- | --- | --- |
-| تلگرام | `telegram` | `TELEGRAM_BOT_TOKEN` و `TELEGRAM_ALLOWED_USER_IDS` |
-| بله | `bale` | `BALE_BOT_TOKEN` و `BALE_ALLOWED_USER_IDS` |
-| هم‌زمان | `both` | هر چهار مقدار بالا، با دو شناسه‌ی بات متفاوت |
+Telegram is the default. Edit `.env` and replace the example values with your bot token and numeric user ID.
 
-هر پیام‌رسان فهرست دسترسی و وضعیت گفت‌وگوی خودش را دارد. تمام مدیران به همان حساب‌های LMS، درس‌ها و صف ضبط مشترک دسترسی دارند. بات فقط به گفت‌وگوی خصوصی مدیران پاسخ می‌دهد. فقط یک نسخه از برنامه را روی هر دیتابیس اجرا کنید.
+```dotenv
+BOT_PLATFORM=telegram
+TELEGRAM_BOT_TOKEN=replace_with_your_token
+TELEGRAM_ALLOWED_USER_IDS=123456789
+```
 
-- مسیر پیش‌فرض ویدیوها `recordings/` است. برای تغییر آن `FILES_PATH` را تنظیم کنید.
-- برای ضبط محلی، `NAMASHA_USERNAME` و `NAMASHA_PASSWORD` را خالی بگذارید.
-- آدرس‌های پیش‌فرض [تلگرام](https://core.telegram.org/bots/api) و [بله](https://github.com/balemessenger/bale-bot-samples/blob/master/new_api_example/conversationbot.py) در کد مشخص شده‌اند. فقط برای سرور مورد اعتماد خودتان `TELEGRAM_API_BASE_URL` یا `BALE_API_BASE_URL` را تغییر دهید. توکن به همان سرور فرستاده می‌شود.
+For Bale, set `BOT_PLATFORM=bale` and supply the two `BALE_` variables listed below. For simultaneous polling, set `BOT_PLATFORM=both` and configure both accounts.
+
+### 4. Start the application
 
 ```bash
 python -m adobe_disconnect
 ```
 
-در بات `/start` را بفرستید. «افزودن اکانت» را بزنید و بعد از ثبت حساب، درس، عنوان و برچسب‌ها را انتخاب کنید. از «مدیریت درس‌ها» وضعیت قسمت‌ها و تنظیمات هر درس را تغییر دهید. با `/cancel` می‌توانید از فرایند جاری خارج شوید.
+Send `/start` in a private chat with your bot. Choose **Add Account**, then **Select Course**. Enter a course title and at least three tags, one per line. The next scan adds newly discovered sessions to the queue.
 
-## تنظیم ضبط
+## Configuration
 
-پیش‌فرض‌ها در [settings.py](adobe_disconnect/recording/settings.py) قرار دارند. از بخش «مدیریت ضبط» گزینه‌ی `Default Config` را انتخاب کنید و فقط مقادیری را که می‌خواهید تغییر بدهید بفرستید.
+See [`.env.example`](.env.example) for the complete template.
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `BOT_PLATFORM` | Select `telegram`, `bale`, or `both` | `telegram` |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot token | Required for Telegram |
+| `TELEGRAM_ALLOWED_USER_IDS` | Comma-separated Telegram operator IDs | Required for Telegram |
+| `BALE_BOT_TOKEN` | Bale bot token | Required for Bale |
+| `BALE_ALLOWED_USER_IDS` | Comma-separated Bale operator IDs | Required for Bale |
+| `TELEGRAM_API_BASE_URL` | Optional [Telegram API](https://core.telegram.org/bots/api) host | `https://api.telegram.org` |
+| `BALE_API_BASE_URL` | Optional [Bale API](https://github.com/balemessenger/bale-bot-samples/blob/master/new_api_example/conversationbot.py) host | `https://tapi.bale.ai` |
+| `FILES_PATH` | Directory for completed videos | `recordings/` |
+| `NAMASHA_USERNAME` | Namasha account name | Empty |
+| `NAMASHA_PASSWORD` | Namasha account password | Empty |
+
+**Automatic publishing** starts when both Namasha credentials are set. Leave them empty to keep recordings local.
+
+**Dual mode** requires two distinct bot IDs. Each platform has its own operator list and conversation state. Both bots share the same LMS accounts, database, and recording controls. Run one application instance per database.
+
+> [!WARNING]
+> LMS passwords pass through the selected messaging service and are stored in plaintext in `adobe.db`. Restrict access to the database, `.env`, `.sessions/`, videos, and backups. Only use trusted API hosts because they receive your bot token.
+
+## Usage
+
+### Manage recordings
+
+| Control | Effect |
+| --- | --- |
+| **Manage Courses** | View episodes, edit their status, change recording settings, or remove a course assignment. |
+| **Stop Recording** | Stop the current capture and pause the shared queue. |
+| **Skip Recording** | Return the current episode to the queue and continue with the next course. |
+| **Start Recording** | Resume processing pending episodes. |
+| **Default Config** | Update the recording defaults using JSON. |
+| `/cancel` | Leave the current conversation and return to the menu. |
+
+Each cycle processes at most one episode per course assignment, then waits 30 seconds. A successful capture replaces the temporary file with `<episode_id>.mp4`. Stopping a capture preserves any previous completed file.
+
+### Adjust recording quality
+
+Open **Recording Controls → Default Config** and send a JSON object. These are the [built-in defaults](adobe_disconnect/recording/settings.py).
 
 ```json
-{"resolution":"1280x720","framerate":5,"crf":30,"audio_bitrate":"128k"}
+{
+  "resolution": "1280x720",
+  "framerate": 5,
+  "crf": 30,
+  "audio_bitrate": "128k"
+}
 ```
 
-تنظیمات یک درس روی پیش‌فرض‌ها اعمال می‌شوند. برای حذف تنظیمات اختصاصی همان درس `{}` بفرستید. توقف، صف را تا زمان ادامه یا شروع مجدد برنامه متوقف می‌کند. رد کردن، قسمت جاری را برای نوبت بعد در صف می‌گذارد.
+Send only the fields you want to change. To override one course, choose **Manage Courses → Config** for that course. Send `{}` there to restore the global defaults.
 
-## ابزارهای خط فرمان
+## CLI tools
 
-دستورها را از ریشه‌ی پروژه، در محیط مجازی و با همان مسیر دیتابیس اجرا کنید.
+Run commands from the repository root with the virtual environment active.
 
-| دستور | کاربرد |
+| Command | Purpose |
 | --- | --- |
-| `python -m adobe_disconnect.cli.check_db` | خلاصه‌ی حساب‌ها، درس‌ها و وضعیت صف |
-| `python -m adobe_disconnect.cli.retry_uploads` | انتشار فایل‌های ضبط‌شده یا تلاش دوباره برای موارد ناموفق |
-| `python -m adobe_disconnect.cli.copy_episodes` | کپی ویدیوهای درس با نام‌گذاری بر اساس تاریخ شمسی |
-| `python -m adobe_disconnect.cli.bulk_upload` | آپلود از پوشه، لینک مستقیم یا لینک‌های مربوط به قسمت‌های دیتابیس |
-| `python -m adobe_disconnect.cli.channel_stats CHANNEL` | تعداد ویدیوهای فهرست‌های پخش صفحه‌ی کانال نماشا |
+| `python -m adobe_disconnect.cli.check_db` | Report account counts and episode states without showing passwords or recording URLs. |
+| `python -m adobe_disconnect.cli.retry_uploads` | Publish selected recorded or failed episodes that have a local video. |
+| `python -m adobe_disconnect.cli.copy_episodes` | Copy course videos into a folder using Jalali dates as filenames. |
+| `python -m adobe_disconnect.cli.bulk_upload` | Publish from a local folder, dated links, or links matched to existing episode IDs. |
+| `python -m adobe_disconnect.cli.channel_stats CHANNEL` | Count videos on a Namasha channel's playlist page. |
 
-برای آپلود از پوشه، از نام‌هایی مثل `1405-01-16.mp4` یا `1405-01-16-part2.mp4` استفاده کنید. در حالت لینک، تاریخ به شکل `1405-01-16` یا `16/01/1405` پذیرفته می‌شود.
+For folder uploads, use names such as `1405-01-16.mp4` or `1405-01-16-part2.mp4`. Link imports accept dates such as `1405-01-16` and `16/01/1405`.
 
-## ارتقا از نسخه‌ی قبلی
+## Deployment and upgrades
 
-- ابتدا از `adobe.db`، تنظیمات و ویدیوها نسخه‌ی پشتیبان تهیه کنید. ساختار جدول‌ها و مسیر نسبی دیتابیس حفظ شده‌اند. اجرای `python main.py` همچنان کار می‌کند.
-- در حالت تک‌بات، `BOT_TOKEN` و `API_BASE_URL` قدیمی در صورت خالی بودن توکن اختصاصی قابل استفاده هستند. برای بله صریحاً `BOT_PLATFORM=bale` و فهرست مجاز بله را تنظیم کنید.
-- نشست‌های قدیمی pickle خوانده نمی‌شوند. بعد از ورود دوباره، کوکی‌ها در `.sessions/` ذخیره می‌شوند.
-- کلاس‌های کلاینت از `adobe_disconnect.platforms.aparat` و `adobe_disconnect.platforms.namasha` قابل import هستند.
+- For a persistent Linux installation, see the [systemd user service](deploy/adobe-disconnect.service). Adjust the paths if your checkout is outside `~/adobe-disconnect`.
+- Back up `adobe.db`, local settings, and videos before upgrading. Keep the same working directory to reuse the existing database and `default_recording_config.json`. The legacy `python main.py` entry point remains available.
+- Single-bot installations can use the legacy `BOT_TOKEN` and `API_BASE_URL` when the platform-specific token is unset. Select `bale` explicitly for existing Bale deployments and set the matching operator IDs.
+- Sign in again to rebuild account-specific cookie caches. The application ignores old pickle session files.
 
-**حریم خصوصی** — رمز LMS هنگام افزودن حساب از پیام‌رسان عبور می‌کند و در نسخه‌ی فعلی در SQLite به صورت متن ساده ذخیره می‌شود. دسترسی به دیتابیس، فایل محیط، کوکی‌ها، ویدیوها و پشتیبان‌ها را به کاربر سرویس محدود کنید. این فایل‌ها را در گیت قرار ندهید.
+## Project structure
 
-## توسعه
+| Module | Responsibility |
+| --- | --- |
+| [`bot/`](adobe_disconnect/bot) | Platform selection, access controls, conversation handlers, and keyboards |
+| [`lms/`](adobe_disconnect/lms) | LMS page parsing, discovery, and episode numbering |
+| [`recording/`](adobe_disconnect/recording) | Browser playback, virtual devices, FFmpeg capture, and queue management |
+| [`platforms/`](adobe_disconnect/platforms) | Aparat and Namasha clients and account-specific cookies |
+| [`storage/`](adobe_disconnect/storage) | SQLAlchemy models and asynchronous SQLite sessions |
+| [`cli/`](adobe_disconnect/cli) | Administrative commands and bulk uploads |
+| [`upload.py`](adobe_disconnect/upload.py) | Playlist persistence, upload attempts, and status updates |
+
+## Development
 
 ```bash
 python -m pip install -r requirements-dev.txt
@@ -88,15 +161,8 @@ ruff check .
 ruff format --check .
 ```
 
-تست‌ها از SQLite موقت و پاسخ‌های شبیه‌سازی‌شده استفاده می‌کنند. برای بررسی واقعی پخش، صدا و ورود به سرویس‌ها به یک کلاس مجاز و حساب آزمایشی نیاز دارید. مسیرهای LMS و انتخابگرهای صفحه برای سامانه‌ی دانشگاه شهید بهشتی نوشته شده‌اند.
+The [test suite](tests) uses temporary SQLite databases, simulated bot updates, and mocked HTTP responses. It runs without live credentials. Verifying browser playback, audio capture, and publication requires a Linux host and authorized test accounts.
 
-| پوشه در [adobe_disconnect](adobe_disconnect) | مسئولیت |
-| --- | --- |
-| `bot/` | انتخاب پیام‌رسان، مجوزها، منوها و گفت‌وگوها |
-| `lms/` | خواندن صفحات کلاس و ثبت قسمت‌های جدید |
-| `recording/` | تنظیمات، پخش مرورگر، دستگاه‌های مجازی، ضبط و کنترل صف |
-| `platforms/` | کلاینت‌های آپارات و نماشا و ذخیره‌ی کوکی‌ها |
-| `storage/` | مدل‌های SQLAlchemy و اتصال SQLite |
-| `cli/` | ابزارهای مدیریتی و آپلود گروهی |
+## Contributing
 
-برای اجرای مداوم، [نمونه‌ی سرویس کاربری systemd](deploy/adobe-disconnect.service) را ببینید.
+Keep changes focused and add regression tests for behavior changes. Before submitting a pull request, run the checks above and remove any private URLs, account details, cookies, or recordings from fixtures and logs.
