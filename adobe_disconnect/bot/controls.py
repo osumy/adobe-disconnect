@@ -9,7 +9,7 @@ from adobe_disconnect.bot.keyboards import (
     recording_control_kb,
     recording_menu,
 )
-from adobe_disconnect.recording.worker import request_resume, request_skip, request_stop
+from adobe_disconnect.recording.control import control
 
 router = Router()
 log = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ async def show_recording_control_warning(message: Message):
 
 @router.message(F.text == "Stop Recording")
 async def stop_recording_handler(message: Message):
-    await request_stop()
+    control.stop()
     await message.answer(
         "✅ Recording stopped. The episode has been reset to pending and the recorder is paused.\n"
         "Press Start Recording to resume.",
@@ -38,7 +38,7 @@ async def stop_recording_handler(message: Message):
 
 @router.message(F.text == "Skip Recording")
 async def skip_recording_handler(message: Message):
-    await request_skip()
+    control.skip()
     await message.answer(
         "✅ Current recording skipped. The episode has been reset to pending.\n"
         "Recorder will continue with the next episode.",
@@ -48,7 +48,7 @@ async def skip_recording_handler(message: Message):
 
 @router.message(F.text == "Start Recording")
 async def start_recording_handler(message: Message):
-    request_resume()
+    control.resume()
     await message.answer(
         "✅ Recording resumed. The bot will continue picking up pending episodes.",
         reply_markup=recording_menu,

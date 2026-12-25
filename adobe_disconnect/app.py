@@ -1,43 +1,51 @@
 import asyncio
 import logging
+from functools import partial
 
 from adobe_disconnect.bot.app import create_bots, create_dispatcher
 from adobe_disconnect.bot.handlers import router
-from adobe_disconnect.lms import scanner
-from adobe_disconnect.recording import worker as recorder
-from adobe_disconnect.storage.database import init_db
+from adobe_disconnect.config import config
+from adobe_disconnect.lms.scanner import scan
+from adobe_disconnect.platforms.namasha import Namasha
+from adobe_disconnect.recording.control import control
+from adobe_disconnect.recording.worker import run_cycle
+from adobe_disconnect.storage.database import engine, init_db
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
 logger = logging.getLogger(__name__)
 
 
-async def periodic(action, interval: int):
-    while True:
+async def periodic(action, interval: int, shutdown: asyncio.Event):
+    while not shutdown.is_set():
         try:
             await action()
         except Exception:
-            logger.exception("%s failed", action.__name__)
-        await asyncio.sleep(interval)
+            logger.exception("Background job failed")
+        try:
+            await asyncio.wait_for(shutdown.wait(), interval)
+        except TimeoutError:
+            pass
 
 
 async def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     bots = create_bots()
-    dp = create_dispatcher(router, bots)
+    dispatcher = create_dispatcher(router, bots)
     await init_db()
-    logger.info("Database initialized.")
-    scanning = asyncio.create_task(periodic(scanner.scan, 7200))
-    logger.info("Scanner started.")
-    recorder.start_recorder()
-    logger.info("Recorder started.")
-    logger.info("Starting bot...")
+    client = None
+    if config.NAMASHA_USERNAME and config.NAMASHA_PASSWORD:
+        client = Namasha(config.NAMASHA_USERNAME, config.NAMASHA_PASSWORD)
+    else:
+        logger.info("No Namasha credentials configured, recording locally only")
+    shutdown = asyncio.Event()
+    scanning = asyncio.create_task(periodic(scan, 7200, shutdown))
+    recording = asyncio.create_task(periodic(partial(run_cycle, client), 30, shutdown))
     try:
-        await dp.start_polling(*bots)
+        await dispatcher.start_polling(*bots)
     finally:
+        shutdown.set()
+        control.stop()
         scanning.cancel()
-        await asyncio.gather(scanning, return_exceptions=True)
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
+        await asyncio.gather(scanning, recording, return_exceptions=True)
+        if client:
+            client.close()
+        await engine.dispose()
