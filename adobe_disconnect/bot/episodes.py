@@ -32,11 +32,13 @@ class ChangeEpisodeStatus(StatesGroup):
 @router.callback_query(F.data.startswith("list_parts:"))
 async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
     parts = callback.data.split(":")
-    if len(parts) != 3:
+    if len(parts) not in (3, 4):
         await callback.answer()
         return
     rec_user_id = int(parts[1])
     course_code = parts[2]
+    page = int(parts[3]) if len(parts) == 4 else 0
+    page_size = 10
 
     async with async_session() as session:
         result = await session.execute(
@@ -45,7 +47,9 @@ async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
                 RecordedEpisode.rec_user_id == rec_user_id,
                 RecordedEpisode.course_code == course_code,
             )
-            .order_by(RecordedEpisode.episode_number.asc())
+            .order_by(RecordedEpisode.episode_number, RecordedEpisode.id)
+            .offset(page * page_size)
+            .limit(page_size + 1)
         )
         episodes = result.scalars().all()
 
@@ -54,25 +58,27 @@ async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
         await callback.answer()
         return
 
-    # Build a readable summary
-    lines = []
-    for ep in episodes:
-        label = STATUS_LABELS.get(ep.status, ep.status)
-        lines.append(f"{ep.episode_number}. {ep.title} [{label}]")
-
-    message_text = "📑 قسمت‌ها\n\n" + "\n".join(lines)
-
-    # Inline keyboard: each episode becomes a button (to select for status change)
     keyboard_buttons = []
-    for ep in episodes:
-        callback_data = f"change_status:{ep.id}"
+    for ep in episodes[:page_size]:
+        label = STATUS_LABELS.get(ep.status, ep.status)
         keyboard_buttons.append(
             [
                 InlineKeyboardButton(
-                    text=f"{ep.episode_number}. {ep.title}", callback_data=callback_data
+                    text=f"{ep.title} · {label}", callback_data=f"change_status:{ep.id}"
                 )
             ]
         )
+    navigation = []
+    for index, name in ((page - 1, "قبلی"), (page + 1, "بعدی")):
+        if index >= 0 and (index < page or len(episodes) > page_size):
+            navigation.append(
+                InlineKeyboardButton(
+                    text=name, callback_data=f"list_parts:{rec_user_id}:{course_code}:{index}"
+                )
+            )
+    if navigation:
+        keyboard_buttons.append(navigation)
+    message_text = f"📑 قسمت‌ها · صفحه {page + 1}"
     # Cancel/back button
     keyboard_buttons.append(
         [InlineKeyboardButton(text="🔙 بازگشت", callback_data="cancel_change_status")]
@@ -80,7 +86,7 @@ async def list_parts_callback(callback: CallbackQuery, state: FSMContext):
     keyboard = InlineKeyboardMarkup(inline_keyboard=keyboard_buttons)
 
     await state.set_state(ChangeEpisodeStatus.selecting_episode)
-    await state.update_data(rec_user_id=rec_user_id, course_code=course_code)
+    await state.set_data({"episode_ids": [ep.id for ep in episodes[:page_size]]})
     await callback.message.answer(message_text, reply_markup=keyboard)
     await callback.answer()
 
@@ -96,10 +102,13 @@ async def cancel_change_status(callback: CallbackQuery, state: FSMContext):
 @router.callback_query(F.data.startswith("change_status:"), ChangeEpisodeStatus.selecting_episode)
 async def select_episode_for_status_change(callback: CallbackQuery, state: FSMContext):
     episode_id = int(callback.data.split(":")[1])
+    if episode_id not in (await state.get_data()).get("episode_ids", []):
+        await callback.answer("دکمه مربوط به صفحه دیگری است.", show_alert=True)
+        return
     async with async_session() as session:
         episode = await session.get(RecordedEpisode, episode_id)
         if not episode:
-            await callback.answer("Episode not found.", show_alert=True)
+            await callback.answer("قسمت پیدا نشد.", show_alert=True)
             return
 
     await state.update_data(episode_id=episode_id)
@@ -107,9 +116,7 @@ async def select_episode_for_status_change(callback: CallbackQuery, state: FSMCo
 
     current_label = STATUS_LABELS.get(episode.status, episode.status)
 
-    message_text = (
-        f"*Episode:* {episode.title}\n*Current status:* {current_label}\nSelect new status:"
-    )
+    message_text = f"{episode.title}\nوضعیت فعلی: {current_label}\nوضعیت جدید را انتخاب کنید."
 
     # Offer common statuses (excluding transient ones like recording/uploading)
     available = EDITABLE
@@ -129,7 +136,7 @@ async def select_episode_for_status_change(callback: CallbackQuery, state: FSMCo
 async def set_episode_status(callback: CallbackQuery, state: FSMContext):
     parts = callback.data.split(":")
     if len(parts) != 3:
-        await callback.answer("Invalid data.", show_alert=True)
+        await callback.answer("درخواست معتبر نیست.", show_alert=True)
         return
     episode_id = int(parts[1])
     new_status = parts[2]
@@ -140,7 +147,7 @@ async def set_episode_status(callback: CallbackQuery, state: FSMContext):
     async with async_session() as session:
         episode = await session.get(RecordedEpisode, episode_id)
         if not episode:
-            await callback.answer("Episode not found.", show_alert=True)
+            await callback.answer("قسمت پیدا نشد.", show_alert=True)
             return
         result = await session.execute(
             update(RecordedEpisode)

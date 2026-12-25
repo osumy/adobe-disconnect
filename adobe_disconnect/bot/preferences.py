@@ -28,79 +28,63 @@ class CourseConfig(StatesGroup):
     waiting_for_json = State()
 
 
+def describe(cfg: dict) -> str:
+    return (
+        f"ابعاد تصویر: {cfg['resolution']}\n"
+        f"فریم در ثانیه: {cfg['framerate']}\n"
+        f"CRF: {cfg['crf']}\n"
+        f"نرخ بیت صدا: {cfg['audio_bitrate']}\n\n"
+        'تغییرات را به صورت JSON بفرستید. نمونه\n{"resolution":"1920x1080","framerate":10}'
+    )
+
+
 @router.message(F.text == "Default Config")
 async def show_default_config(message: Message, state: FSMContext):
-    cfg = load_default_config()
-    text = (
-        "⚙️ Current default recording settings:\n"
-        f"Resolution: {cfg['resolution']}\n"
-        f"Framerate: {cfg['framerate']}\n"
-        f"CRF: {cfg['crf']}\n"
-        f"Audio bitrate: {cfg['audio_bitrate']}\n\n"
-        'Send a JSON string like {"resolution":"1920x1080", "framerate":10} to update.'
+    await message.answer(
+        "⚙️ تنظیمات پیش‌فرض ضبط\n" + describe(load_default_config()),
+        reply_markup=ReplyKeyboardRemove(),
     )
-    await message.answer(text, reply_markup=ReplyKeyboardRemove())
     await state.set_state(DefaultConfig.waiting_for_json)
-
-
-@router.message(DefaultConfig.waiting_for_json)
-async def update_default_config(message: Message, state: FSMContext):
-    try:
-        new_cfg = validate(json.loads(message.text))
-        update_defaults(new_cfg)
-        await message.answer("✅ Default recording config updated.", reply_markup=recording_menu)
-    except (TypeError, ValueError) as e:
-        await message.answer(f"❌ Invalid JSON. Error: {e}")
-    finally:
-        await state.clear()
 
 
 @router.callback_query(F.data.startswith("config_course:"))
 async def course_config_callback(callback: CallbackQuery, state: FSMContext):
-    parts = callback.data.split(":")
-    if len(parts) != 3:
-        await callback.answer()
-        return
-    rec_user_id = int(parts[1])
-    course_code = parts[2]
-
+    _, uid, code = callback.data.split(":")
     async with async_session() as session:
-        assignment = await session.get(RecUserCourse, (rec_user_id, course_code))
+        assignment = await session.get(RecUserCourse, (int(uid), code))
         if not assignment:
-            await callback.answer("Assignment not found.", show_alert=True)
+            await callback.answer("درس پیدا نشد.", show_alert=True)
             return
-
-    effective = get_effective_config(assignment)
-    text = (
-        f"⚙️ Config for this course:\n"
-        f"Resolution: {effective.get('resolution')}\n"
-        f"Framerate: {effective.get('framerate')}\n"
-        f"CRF: {effective.get('crf')}\n"
-        f"Audio bitrate: {effective.get('audio_bitrate')}\n\n"
-        'Send a JSON to override (e.g., {"resolution":"1920x1080"}). '
-        "Send an empty object {} to reset to defaults."
-    )
+    await state.set_data({"key": (int(uid), code)})
     await state.set_state(CourseConfig.waiting_for_json)
-    await state.update_data(rec_user_id=rec_user_id, course_code=course_code)
+    text = (
+        "⚙️ تنظیمات این درس\n"
+        + describe(get_effective_config(assignment))
+        + "\nبرای بازگشت به پیش‌فرض {} بفرستید."
+    )
     await callback.message.answer(text, reply_markup=ReplyKeyboardRemove())
     await callback.answer()
 
 
-@router.message(CourseConfig.waiting_for_json)
-async def update_course_config(message: Message, state: FSMContext):
-    data = await state.get_data()
-    rec_user_id = data["rec_user_id"]
-    course_code = data["course_code"]
-
+@router.message(DefaultConfig.waiting_for_json, F.text)
+@router.message(CourseConfig.waiting_for_json, F.text)
+async def save_settings(message: Message, state: FSMContext):
     try:
-        new_cfg = validate(json.loads(message.text))
+        values = validate(json.loads(message.text))
+    except ValueError as exc:
+        await message.answer(f"تنظیمات نامعتبر است. دوباره تلاش کنید یا /cancel بفرستید.\n{exc}")
+        return
+    if await state.get_state() == DefaultConfig.waiting_for_json.state:
+        update_defaults(values)
+    else:
+        key = (await state.get_data())["key"]
         async with async_session() as session:
-            assignment = await session.get(RecUserCourse, (rec_user_id, course_code))
-            if assignment:
-                assignment.recording_config = json.dumps(new_cfg) if new_cfg else None
-                await session.commit()
-        await message.answer("✅ Course config updated.", reply_markup=recording_menu)
-    except (TypeError, ValueError) as e:
-        await message.answer(f"❌ Error: {e}")
-    finally:
-        await state.clear()
+            assignment = await session.get(RecUserCourse, key)
+            if not assignment:
+                await state.clear()
+                await message.answer("درس پیدا نشد.", reply_markup=recording_menu)
+                return
+            assignment.recording_config = json.dumps(values) if values else None
+            await session.commit()
+    await state.clear()
+    await message.answer("✅ تنظیمات ذخیره شد.", reply_markup=recording_menu)

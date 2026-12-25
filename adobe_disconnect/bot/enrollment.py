@@ -65,7 +65,7 @@ async def select_account_callback(callback: CallbackQuery, state: FSMContext):
         courses = await asyncio.to_thread(fetch_course_list, rec_user.username)
     except Exception as e:
         log.error(f"Fetch course list error: {e}")
-        await callback.message.answer(f"❌ خطا در دریافت لیست درس‌ها:\n{e}")
+        await callback.message.answer("❌ دریافت فهرست درس‌ها ناموفق بود.")
         return
     if not courses:
         await callback.message.answer("📚 هیچ درسی برای این حساب یافت نشد.")
@@ -163,7 +163,7 @@ async def process_tags(message: Message, state: FSMContext):
         await session.commit()
 
     await message.answer(
-        f"✅ درس *{data['course_info']['name']}* با عنوان «{data['title_prefix']}» "
+        f"✅ درس «{data['course_info']['name']}» با عنوان «{data['title_prefix']}» "
         f" به حساب کاربری مورد نظر اختصاص یافت.",
         reply_markup=recording_menu,
     )
