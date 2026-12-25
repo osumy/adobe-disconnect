@@ -3,7 +3,7 @@ import os
 import shutil
 from collections import defaultdict
 
-import jdatetime
+from persiantools.jdatetime import JalaliDate
 from sqlalchemy import select
 
 from adobe_disconnect.storage.database import async_session
@@ -73,8 +73,7 @@ async def main():
 
         # Convert Gregorian datetime to Jalali date
         try:
-            jdt = jdatetime.datetime.fromgregorian(datetime=ep.recording_date)
-            jdate = jdt.date()   # Jalali date (year, month, day)
+            jdate = JalaliDate(ep.recording_date.date())   # Jalali date (year, month, day)
         except Exception as e:
             print(f"Conversion error for episode {ep.id}: {e} – skipping")
             continue

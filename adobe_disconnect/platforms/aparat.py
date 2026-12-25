@@ -1,7 +1,7 @@
 import requests
 import base64
 import pickle
-import magic
+import mimetypes
 import uuid
 import re
 import os
@@ -1414,8 +1414,7 @@ class Aparat:
             thumbnail = ''
 
         # Determine file MIME type
-        mime = magic.Magic(mime=True)
-        mime_type = mime.from_file(video)
+        mime_type = mimetypes.guess_type(video)[0] or "application/octet-stream"
 
         # Get upload URL from Aparat API
         json_data = {
