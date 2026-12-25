@@ -1,6 +1,7 @@
 import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from adobe_disconnect.config import config
@@ -118,3 +119,27 @@ async def test_lost_key_does_not_create_new_key(database, key_file):
         await init_db(database)
     assert not key_file.exists()
     assert await raw_passwords(database) == before
+
+
+async def test_mid_migration_write_error_rolls_back_all_rows(database):
+    await init_db(database)
+    async with database.begin() as conn:
+        await conn.exec_driver_sql(
+            "INSERT INTO rec_users (id,username,password) VALUES (?,?,?)",
+            [(1, "one", "first"), (2, "two", "second")],
+        )
+        await conn.exec_driver_sql("""
+            CREATE TRIGGER reject_second BEFORE UPDATE OF password ON rec_users
+            WHEN OLD.id = 2
+            BEGIN SELECT RAISE(ABORT, 'simulated failure'); END
+        """)
+    with pytest.raises(IntegrityError):
+        await init_db(database)
+    assert await raw_passwords(database) == ["first", "second"]
+    async with database.begin() as conn:
+        await conn.exec_driver_sql("DROP TRIGGER reject_second")
+    await init_db(database)
+    assert [decrypt_password(value) for value in await raw_passwords(database)] == [
+        "first",
+        "second",
+    ]
