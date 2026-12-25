@@ -1,0 +1,20 @@
+# Assumes a clone at ~/adobe-disconnect with a local .venv and .env.
+# Copy to ~/.config/systemd/user/ and run:
+# systemctl --user daemon-reload
+# systemctl --user enable --now adobe-disconnect
+# journalctl --user -u adobe-disconnect -f
+[Unit]
+Description=Adobe Disconnect class recorder
+After=network-online.target pulseaudio.service
+
+[Service]
+Type=simple
+UMask=0077
+WorkingDirectory=%h/adobe-disconnect
+ExecStart=%h/adobe-disconnect/.venv/bin/python -m adobe_disconnect
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=180
+
+[Install]
+WantedBy=default.target
