@@ -17,7 +17,8 @@ from adobe_disconnect.telegram.keyboards import (recording_menu, major_selection
                        account_list_kb, course_list_kb, recording_control_kb,
                        manage_course_actions_kb, manage_courses_list_kb)
 from adobe_disconnect.lms.client import fetch_full_name, fetch_course_list, fetch_online_class_id
-from adobe_disconnect.recording.worker import DEFAULT_CONFIG_PATH, load_default_config, request_stop, request_skip, request_resume
+from adobe_disconnect.recording.settings import load_default_config,get_effective_config,validate,update_defaults
+from adobe_disconnect.recording.worker import request_stop, request_skip, request_resume
 
 
 router = Router()
@@ -601,18 +602,10 @@ async def show_default_config(message: Message, state: FSMContext):
 @router.message(DefaultConfig.waiting_for_json)
 async def update_default_config(message: Message, state: FSMContext):
     try:
-        new_cfg = json.loads(message.text)
-        # validate required keys
-        for k in ("resolution", "framerate", "crf", "audio_bitrate"):
-            if k in new_cfg:
-                # keep existing defaults for missing keys
-                pass
-        current = load_default_config()
-        current.update(new_cfg)
-        with open(DEFAULT_CONFIG_PATH, "w") as f:
-            json.dump(current, f, indent=4)
+        new_cfg = validate(json.loads(message.text))
+        update_defaults(new_cfg)
         await message.answer("✅ Default recording config updated.", reply_markup=recording_menu)
-    except (json.JSONDecodeError, Exception) as e:
+    except (TypeError, ValueError) as e:
         await message.answer(f"❌ Invalid JSON. Error: {e}")
     finally:
         await state.clear()
@@ -632,17 +625,7 @@ async def course_config_callback(callback: CallbackQuery, state: FSMContext):
             await callback.answer("Assignment not found.", show_alert=True)
             return
 
-    current_config = assignment.recording_config or "{}"
-    try:
-        cfg = json.loads(current_config)
-    except json.JSONDecodeError:
-        cfg = {}
-
-    defaults = load_default_config()
-    # Show current effective config (merged)
-    effective = defaults.copy()
-    effective.update(cfg)
-
+    effective = get_effective_config(assignment)
     text = (
         f"⚙️ Config for this course:\n"
         f"Resolution: {effective.get('resolution')}\n"
@@ -664,14 +647,14 @@ async def update_course_config(message: Message, state: FSMContext):
     course_code = data["course_code"]
 
     try:
-        new_cfg = json.loads(message.text)
+        new_cfg = validate(json.loads(message.text))
         async with async_session() as session:
             assignment = await session.get(RecUserCourse, (rec_user_id, course_code))
             if assignment:
                 assignment.recording_config = json.dumps(new_cfg) if new_cfg else None
                 await session.commit()
         await message.answer("✅ Course config updated.", reply_markup=recording_menu)
-    except (json.JSONDecodeError, Exception) as e:
+    except (TypeError, ValueError) as e:
         await message.answer(f"❌ Error: {e}")
     finally:
         await state.clear()

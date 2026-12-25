@@ -29,28 +29,7 @@ def get_namasha():
         log.info("Namasha logged in")
     return _namasha_client
 
-# Load default config
-DEFAULT_CONFIG_PATH = "default_recording_config.json"
-
-
-def load_default_config():
-    try:
-        with open(DEFAULT_CONFIG_PATH, "r") as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {"resolution": "1280x720", "framerate": 5, "crf": 30, "audio_bitrate": "128k"}
-
-def get_effective_config(assignment: RecUserCourse) -> dict:
-    """Merge per‑course config with defaults."""
-    defaults = load_default_config()
-    if assignment.recording_config:
-        try:
-            overrides = json.loads(assignment.recording_config)
-            defaults.update(overrides)
-        except json.JSONDecodeError:
-            pass
-    return defaults
-
+from .settings import get_effective_config
 
 async def _real_upload(episode, session):
     """Perform the actual upload of a recorded episode."""
