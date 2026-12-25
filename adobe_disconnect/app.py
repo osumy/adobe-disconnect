@@ -13,17 +13,30 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+async def periodic(action, interval: int):
+    while True:
+        try:
+            await action()
+        except Exception:
+            logger.exception("%s failed", action.__name__)
+        await asyncio.sleep(interval)
+
+
 async def main():
     bots = create_bots()
     dp = create_dispatcher(router, bots)
     await init_db()
     logger.info("Database initialized.")
-    scanner.start_scanner()
+    scanning = asyncio.create_task(periodic(scanner.scan, 7200))
     logger.info("Scanner started.")
     recorder.start_recorder()
     logger.info("Recorder started.")
     logger.info("Starting bot...")
-    await dp.start_polling(*bots)
+    try:
+        await dp.start_polling(*bots)
+    finally:
+        scanning.cancel()
+        await asyncio.gather(scanning, return_exceptions=True)
 
 
 if __name__ == "__main__":
