@@ -393,7 +393,7 @@ class Video:
 
         json_data = {
             "videoURL": f"{base_url}/v/{self.uid}",
-            "reason": reason.value if type(reason) == ReportReason else reason,
+            "reason": reason.value if isinstance(reason, ReportReason) else reason,
             "main_time": main_time,
             "main_time1": main_time1,
             "main_time2": main_time2,

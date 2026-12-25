@@ -11,13 +11,13 @@ from .videos import MyVideo
 
 
 class UploadMixin:
-    def __generate_unique_uuid(self, timeout: int = 10) -> str:
+    def _reserve_upload_id(self, timeout: int, retries: int) -> str:
         """
         Generates a unique UUID that does not already exist on the server.
 
         :return: A unique UUID.
         """
-        for _ in range(6):
+        for _ in range(retries):
             new_uuid = str(uuid.uuid4())
             check_url = f"{upload_base_url}/chunks/{new_uuid}"
             response = self.session.head(check_url, timeout=timeout)
@@ -59,6 +59,7 @@ class UploadMixin:
         response = self.session.post(
             f"{base_url}/api/fa/v1/video/upload/upload_url", json=json_data, timeout=timeout
         )
+        response.raise_for_status()
         if not response.text.strip():
             raise Exception("Aparat upload_url returned an empty response. Session may be expired.")
         try:
@@ -72,7 +73,7 @@ class UploadMixin:
         size = os.path.getsize(video)
         headers = {"x-token": data["data"][0]["attributes"]["token"]}
         upload_id = data["data"][0]["attributes"]["uploadId"]
-        uuid_ = self.__generate_unique_uuid(timeout)
+        uuid_ = self._reserve_upload_id(timeout, retries)
 
         filename = os.path.basename(video)
         with open(video, "rb") as stream:
@@ -146,6 +147,7 @@ class UploadMixin:
             json=meta_json,
             timeout=timeout,
         )
+        response.raise_for_status()
         if not response.text.strip():
             raise Exception("Aparat metadata upload returned empty response")
         try:

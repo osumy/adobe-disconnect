@@ -201,6 +201,7 @@ class Aparat(CatalogMixin, UploadMixin, SessionMixin):
             json=json_data,
             timeout=timeout,
         )
+        response.raise_for_status()
         self.is_logged_in = True
         self.username = account
         return True
