@@ -8,3 +8,4 @@ requests-toolbelt>=1,<2
 beautifulsoup4>=4.12,<5
 selenium>=4.20,<5
 tqdm>=4.66,<5
+cryptography>=46

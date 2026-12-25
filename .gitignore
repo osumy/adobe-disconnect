@@ -28,3 +28,4 @@ debug/
 *.part
 default_recording_config.json
 default_recording_config.json.tmp
+lms.key
