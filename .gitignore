@@ -27,3 +27,4 @@ debug/
 *.webm
 *.part
 default_recording_config.json
+default_recording_config.json.tmp
