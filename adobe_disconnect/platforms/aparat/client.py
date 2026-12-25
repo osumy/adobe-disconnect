@@ -91,36 +91,6 @@ class Aparat(CatalogMixin, UploadMixin, SessionMixin):
                 # Save the fresh session for next time
                 self.save_session()
                 return True
-            elif (
-                response.status_code == 403
-                and response.json()["errors"][0]["type_info"] == "get_max_tokens"
-            ):
-                url = base_url + response.json()["errors"][0]["uri"]
-                params = {
-                    "callbackType": "postmessage",
-                    "guid": guid,
-                }
-                response = self.session.get(url, params=params, timeout=timeout).json()
-
-                url = (
-                    base_url
-                    + response["data"]["attributes"]["data"][
-                        list(response["data"]["attributes"]["data"].keys())[0]
-                    ]["revoke_link"]
-                )
-                response = self.session.get(url, timeout=timeout)
-
-                url = base_url + response.json()["data"]["attributes"]["uri"]
-                params = {
-                    "callbackType": "postmessage",
-                    "guid": guid,
-                }
-                response = self.session.get(url, params=params, timeout=timeout)
-
-                self.is_logged_in = True
-                self.username = username
-                self.save_session()
-                return True
             elif response.status_code == 401:
                 raise IncorrectPasswordError()
             else:

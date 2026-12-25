@@ -1,7 +1,6 @@
-import os
-import pickle
-
 import requests
+
+from adobe_disconnect.platforms.cookies import cookie_path, load_cookies, save_cookies
 
 from .endpoints import base_url
 from .errors import LoginRequiredError
@@ -9,52 +8,28 @@ from .errors import LoginRequiredError
 
 class SessionMixin:
     def logout(self) -> None:
-        """
-        Log out from the Aparat account.
-        """
-        self.session = requests.Session()
+        if self.is_logged_in:
+            cookie_path("aparat", self.username).unlink(missing_ok=True)
+        self.session.cookies.clear()
         self.is_logged_in = False
 
     def save_session(self) -> None:
-        """Save the session object to a file named after the username."""
         if not self.is_logged_in:
             raise LoginRequiredError()
-
-        filename = f"{self.username}_session.pkl"  # Use .pkl extension for clarity
-        with open(filename, "wb") as file:
-            pickle.dump(self.session, file)
+        save_cookies(self.session, cookie_path("aparat", self.username))
 
     def load_session(self, username: str, timeout: int = 10) -> bool:
-        """
-        Load the session object from a file.
-        Returns True if successful and session is still valid.
-        """
-        filename = f"{username}_session.pkl"
-        if not os.path.exists(filename):
+        self.session.cookies.clear()
+        self.is_logged_in = False
+        if not load_cookies(self.session, cookie_path("aparat", username)):
             return False
-
-        try:
-            with open(filename, "rb") as file:
-                loaded_session = pickle.load(file)
-
-            # Test if the session is still alive
-            response = loaded_session.get(
-                f"{base_url}/api/fa/v1/user/user/information", timeout=timeout
-            )
-            if response.status_code == 200:
-                self.session = loaded_session
-                self.is_logged_in = True
-                self.username = username
-                return True
-        except Exception as e:
-            print(f"Session load failed: {e}")
-
-        # If we get here, session was invalid or file corrupt; delete the file
-        try:
-            os.remove(filename)
-        except OSError:
-            pass
-        return False
+        response = self.session.get(f"{base_url}/api/fa/v1/user/user/information", timeout=timeout)
+        if response.status_code != 200:
+            self.session.cookies.clear()
+            return False
+        self.is_logged_in = True
+        self.username = username
+        return True
 
     def get_AuthV1(self) -> str:
         """
@@ -89,7 +64,7 @@ class SessionMixin:
         )
         data = response.json()
         if response.status_code == 200:
-            self.session.cookies.set("AuthV1", AuthV1)
+            self.session.cookies.set("AuthV1", AuthV1, domain=".aparat.com")
             self.is_logged_in = True
             self.username = (
                 data["data"]["attributes"]["email"]
